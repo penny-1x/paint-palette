@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.27
+  バージョン: v0.28
   改変履歴:
+    v0.28 (2026-12-03) 吹き出し（ピン）を指でドラッグして位置を変更できるように
     v0.27 (2026-12-03) 吹き出しの尖った部分の長さを約2倍に
     v0.26 (2026-12-03) ピンを吹き出し形に変更（下向きの三角の先端が部位の位置を指す）
     v0.25 (2026-12-03) プロジェクトの写真を拡大縮小・移動できるように（ピンチ、＋/−/全体ボタン）。ピンの大きさは拡大しても一定
@@ -97,7 +98,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.27</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.28</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -687,8 +688,15 @@ function renderPJ(){
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id||PV.t)return;$('pjImgDel').hidden=false;$('ptAddPin').hidden=false;
       $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-50%,-100%)">${sw(c,18)}${esc(t.name)}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
-      <p class="st">ピンをタップすると、その部位のパレットを開きます。2本指で拡大縮小、1本指で移動できます。</p>`;
+      <p class="st">ピンをタップすると、その部位のパレットを開きます。ピンをドラッグすると位置を変えられます。2本指で拡大縮小、1本指で写真を移動できます。</p>`;
       pzSetup(placing,P);
+      // ピンのドラッグで位置を変更
+      $('pjFigW').querySelectorAll('[data-pin]').forEach(pin=>{let d=null;
+        pin.addEventListener('pointerdown',e=>{e.stopPropagation();pin.setPointerCapture(e.pointerId);d={x:e.clientX,y:e.clientY,mv:false};PZ.moved=false});
+        pin.addEventListener('pointermove',e=>{if(!d)return;if(!d.mv&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>8){d.mv=true;PZ.moved=true}
+          if(d.mv){const r=$('pjIn').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));pin.style.left=x*100+'%';pin.style.top=y*100+'%';d.pos={x,y}}});
+        const end=()=>{if(d&&d.mv&&d.pos){const t=P.parts.find(t=>t.id===pin.dataset.pin);if(t){t.pos=d.pos;pSave();toast('位置を変更しました')}}d=null};
+        pin.addEventListener('pointerup',end);pin.addEventListener('pointercancel',end)});
       $('pjFigW').querySelectorAll('[data-pin]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing||PZ.moved)return;PV.t=x.dataset.pin;PV.open=null;renderPJ();scrollTo(0,0)});
       $('pjFig').onclick=e=>{if(!placing||PZ.moved||e.target.closest('.zoom'))return;const r=$('pjIn').getBoundingClientRect(),pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};if(pos.x<0||pos.x>1||pos.y<0||pos.y>1)return;
         if(placing.t){const t=P.parts.find(t=>t.id===placing.t);if(t)t.pos=pos}else P.parts.push({id:uid(),name:placing.name,items:[],pos});
