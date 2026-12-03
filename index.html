@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.18
+  バージョン: v0.19
   改変履歴:
+    v0.19 (2026-12-03) 登録の入口を2択に変更：「手動で登録」（すべて自分で入力）と「メーカーから選ぶ」（メーカー・ブランド→品番のドロップダウンで選ぶと、色名・種類・光沢・色を自動入力）
     v0.18 (2026-12-03) 色カタログにガイアのバーチャロンカラー50色（VO）・ダグラムカラー26色（CB）を追加。色名のない色は品番を色名欄に入れない
     v0.17 (2026-12-03) 色カタログにガイアのメカサフ・NAZCA・ティタノマキア・タクティカルレーベル・DP・鉄道1000・WG・AT・FG（ラッカー）、NAZCAエナメル・FGE（エナメル）を追加
     v0.16 (2026-12-03) 色カタログのガイアノーツ ラッカーにEx-シリーズ10色・プレミアムシリーズ13色・サーフェイサーエヴォ10色を追加
@@ -84,7 +85,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.18</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.19</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -104,7 +105,26 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </section>
 
 <section id="v-reg">
- <div id="step1">
+ <div id="step0">
+  <div class="card">
+    <h2>色を登録</h2>
+    <p class="st">登録の方法を選んでください。</p>
+    <button class="pri" id="goPick" style="width:100%;min-height:64px;font-size:17px;margin-top:6px">メーカーから選ぶ<br><small style="font-weight:400;font-size:13px">メーカー・ブランドと品番を選ぶだけで自動入力</small></button>
+    <button id="goManual" style="width:100%;min-height:64px;font-size:17px;margin-top:10px">手動で登録<br><small style="font-size:13px;color:var(--sub)">メーカー名・品番・色などをすべて自分で入力</small></button>
+  </div>
+ </div>
+ <div id="stepPick" hidden>
+  <div class="row" style="margin-bottom:10px"><button class="backTop">← 登録方法に戻る</button></div>
+  <div class="card">
+    <h2>メーカーから選ぶ</h2>
+    <label for="pkMaker">① メーカー・ブランド</label>
+    <select id="pkMaker"></select>
+    <label for="pkCode">② 品番</label>
+    <select id="pkCode" disabled><option value="">先にメーカー・ブランドを選んでください</option></select>
+    <p class="st" id="pkSt"></p>
+  </div>
+ </div>
+ <div id="step1" hidden>
   <div class="card">
     <h2 id="regTitle">1. 塗料を撮影</h2>
     <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">写真を撮る／選ぶ<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
@@ -134,11 +154,11 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <div class="tgt" id="ocrTgt" hidden></div>
     <p class="st">必要なら「① 塗料の色をタップ」で写真の色を、「② 文字の範囲を選ぶ」でラベルの位置を指定してから押してください。</p>
     <button class="pri" id="goReg" disabled style="width:100%;font-size:17px">色を登録 →</button>
-    <button id="skipPhoto" style="width:100%;margin-top:8px">写真なしで入力する</button>
+    <button id="skipPhoto" style="width:100%;margin-top:8px">写真を使わずに入力へ進む</button>
   </div>
  </div>
  <div id="step2" hidden>
-  <div class="row" style="margin-bottom:10px"><button id="backPhoto">← 写真に戻る</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="backTop">← 登録方法に戻る</button><button id="backPhoto">写真から読み取る</button></div>
   <div class="tgt" id="autoSt" hidden style="margin-bottom:12px"></div>
   <div class="card">
     <h2>2. 色</h2>
@@ -517,8 +537,25 @@ async function autoCat(texts){const c=await loadCat();if(!c||catItem)return;cons
 $('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value])});
 
 // ---- 登録の2画面 ----
-function step(n){$('step1').hidden=n!==1;$('step2').hidden=n!==2;window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else requestAnimationFrame(()=>sizeCanvas(false))}
+function step(n){['step0','stepPick','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
 $('backPhoto').onclick=()=>step(1);
+document.querySelectorAll('.backTop').forEach(b=>b.onclick=()=>{if(editId)return step(2);resetForm()});
+$('goManual').onclick=()=>{step(2);$('autoSt').hidden=true};
+// ---- メーカーから選ぶ ----
+$('goPick').onclick=async()=>{step('pick');$('pkSt').textContent='色カタログを読み込み中…';const c=await loadCat();if(!c)return;
+  const order=[...MAJOR,...OTHERS],cnt={};c.forEach(it=>cnt[it.m]=(cnt[it.m]||0)+1);
+  const mks=order.filter(m=>cnt[m]).concat(Object.keys(cnt).filter(m=>!order.includes(m)));
+  $('pkMaker').innerHTML='<option value="">選んでください</option>'+mks.map(m=>`<option value="${esc(m)}">${esc(m)}（${cnt[m]}色）</option>`).join('');
+  $('pkCode').innerHTML='<option value="">先にメーカー・ブランドを選んでください</option>';$('pkCode').disabled=true;$('pkSt').textContent='カタログに収録されているメーカー・ブランドだけを表示しています。'};
+let pkList=[];
+$('pkMaker').onchange=()=>{const m=$('pkMaker').value;
+  pkList=m?CAT.filter(it=>it.m===m).sort((a,b)=>dispCode(a).localeCompare(dispCode(b),'ja',{numeric:true})):[];
+  $('pkCode').disabled=!m;
+  $('pkCode').innerHTML=m?'<option value="">選んでください</option>'+pkList.map((it,i)=>`<option value="${i}">${esc(dispCode(it))}　${esc(it.n)}${it.x?'':'（色データなし）'}</option>`).join(''):'<option value="">先にメーカー・ブランドを選んでください</option>';
+  $('pkSt').textContent=m?`${pkList.length}色から品番を選んでください。`:''};
+$('pkCode').onchange=()=>{const v=$('pkCode').value;if(v==='')return;const it=pkList[+v];
+  resetForm();setMaker(it.m,true);applyCat(it);step(2);
+  const A=$('autoSt');A.hidden=false;A.textContent=`カタログから自動入力しました：${dispCode(it)} ${it.n}（${it.m}）。内容を確認して保存してください。`+(it.x?'':' この色は色データがないため、カラーチャートで色を設定するか、「写真から読み取る」で写真の色をタップしてください。')};
 $('skipPhoto').onclick=()=>{step(2);$('autoSt').hidden=true};
 $('goReg').onclick=async()=>{
   step(2);const A=$('autoSt');A.hidden=false;A.textContent='自動認識中…（文字の読み取り → メーカー・ブランドの推定 → 色カタログとの照合）';
@@ -546,7 +583,7 @@ $('save').onclick=()=>{
   if(!editId)db.unshift(rec);
   if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
 };
-function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');setFinish('');catVal=photoVal=catItem=null;$('catQ').value='';$('catRes').innerHTML='';$('catSt').textContent='メーカー・ブランドを選ぶと、そのブランドの色だけを探します。';$('hexTxt').value='';updCmp();$('goReg').disabled=true;$('autoSt').hidden=true;step(1);
+function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');setFinish('');catVal=photoVal=catItem=null;$('catQ').value='';$('catRes').innerHTML='';$('catSt').textContent='メーカー・ブランドを選ぶと、そのブランドの色だけを探します。';$('hexTxt').value='';updCmp();$('goReg').disabled=true;$('autoSt').hidden=true;step(0);
   $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影'}
 $('clear').onclick=resetForm;
