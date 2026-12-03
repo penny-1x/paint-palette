@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<!--
+  調色パレット（模型塗装用PWA）
+  バージョン: v0.01
+  改変履歴:
+    v0.01 (2026-12-03) 初版。段階1「色の登録」：撮影/読込、白基準補正、色取得、文字認識、RGB・CMYK保存、パレット一覧、バックアップ
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="調色パレット">
+<meta name="theme-color" content="#1d1f24">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>調色パレット</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#17181b);--card:light-dark(#fff,#222429);--ink:light-dark(#1d1f24,#ecebe7);--sub:light-dark(#6b6a66,#9c9b97);--line:light-dark(#dcd8cf,#34363c);--acc:#d6342b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(72px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+header{padding:14px 16px 6px}h1{font-size:22px;margin:0}
+section{display:none;padding:8px 16px}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{outline:3px solid var(--acc)}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 3px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.cv{position:relative;margin:10px 0;border-radius:8px;overflow:hidden;background:#000;touch-action:manipulation}
+.cv canvas{display:block;width:100%;height:auto}
+.st{font-size:14px;color:var(--sub);margin:6px 0}
+.sw{display:flex;gap:12px;align-items:center}
+.chip{width:72px;height:72px;border-radius:10px;border:1px solid var(--line);flex:none}
+.vals{font:14px/1.6 ui-monospace,Menlo,monospace}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:36px;font-size:14px;padding:0 10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;min-height:56px;background:none}
+nav button.on{outline:none;color:var(--acc);font-weight:700}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
+.item .chip{width:52px;height:52px}
+.item b{display:block}.item small{color:var(--sub);font-size:13px}
+.empty{color:var(--sub);text-align:center;padding:30px 0}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d1f24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>調色パレット</h1></header>
+
+<section id="v-pal" class="on">
+  <div class="row" style="margin-bottom:10px">
+    <input id="q" type="search" placeholder="色名・メーカー・品番で検索" style="flex:1">
+  </div>
+  <div id="list" class="list"></div>
+  <div class="card" style="margin-top:16px">
+    <h2>バックアップ</h2>
+    <div class="row">
+      <button id="exp">書き出し</button>
+      <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">読み込み<input id="imp" type="file" accept="application/json" hidden></label>
+    </div>
+    <p class="st">データはこのiPhoneのブラウザ内に保存されます。定期的に書き出してください。</p>
+  </div>
+</section>
+
+<section id="v-reg">
+  <div class="card">
+    <h2 id="regTitle">1. 塗料を撮影</h2>
+    <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">写真を撮る／選ぶ<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
+    <div class="cv" id="cvw" hidden><canvas id="cv"></canvas></div>
+    <div class="row" id="modes" hidden>
+      <button id="mWhite">① 白・グレーをタップ</button>
+      <button id="mPick">② 塗料の色をタップ</button>
+      <button id="mReset">補正を解除</button>
+    </div>
+    <p class="st" id="status">白い紙かグレーカードを一緒に写すと色が正確になります。</p>
+  </div>
+
+  <div class="card">
+    <h2>2. 色</h2>
+    <div class="sw">
+      <div class="chip" id="chip"></div>
+      <div class="vals" id="vals">未取得</div>
+    </div>
+    <label>手動で微調整</label>
+    <input id="hexIn" type="color" value="#808080" style="height:44px;padding:2px">
+  </div>
+
+  <div class="card">
+    <h2>3. 名称</h2>
+    <button id="ocr" disabled>文字を読み取る</button>
+    <p class="st" id="ocrSt">入力欄を選んでから、読み取った文字をタップすると入力されます。</p>
+    <div class="chips" id="ocrChips"></div>
+    <label for="fName">色名（必須）</label><input id="fName" data-f>
+    <label for="fMaker">メーカー</label><input id="fMaker" list="dlMaker" data-f>
+    <label for="fCode">品番</label><input id="fCode" data-f>
+    <label for="fType">塗料の種類</label><input id="fType" list="dlType" data-f>
+    <label for="fFinish">光沢</label><input id="fFinish" list="dlFinish" data-f>
+    <label for="fMemo">メモ</label><textarea id="fMemo" rows="2" data-f></textarea>
+    <datalist id="dlMaker"></datalist><datalist id="dlType"></datalist><datalist id="dlFinish"></datalist>
+    <div class="row" style="margin-top:14px">
+      <button class="pri" id="save">パレットに保存</button>
+      <button id="clear">新規</button>
+      <button id="del" hidden>削除</button>
+    </div>
+  </div>
+</section>
+
+<nav>
+  <button data-v="pal" class="on">パレット</button>
+  <button data-v="reg">色を登録</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='paintPalette.v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)};
+
+// ---- 保存データ ----
+let db=[];
+try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
+
+// ---- 色変換 ----
+const hex=([r,g,b])=>'#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+const fromHex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const cmyk=([r,g,b])=>{const R=r/255,G=g/255,B=b/255,k=1-Math.max(R,G,B);if(k>=1)return[0,0,0,100];return[(1-R-k)/(1-k),(1-G-k)/(1-k),(1-B-k)/(1-k),k].map(v=>Math.round(v*100))};
+
+// ---- 画面切替 ----
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('v-pal').classList.toggle('on',v==='pal');$('v-reg').classList.toggle('on',v==='reg');if(v==='pal')renderList();window.scrollTo(0,0)}
+
+// ---- 画像と補正 ----
+const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
+let orig=null,gain=[1,1,1],mode='',pickPt=null,rgb=null,editId=null;
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=await createImageBitmap(f).catch(()=>null);
+  if(!img){toast('画像を読み込めませんでした');return}
+  const s=Math.min(1,1600/Math.max(img.width,img.height));
+  cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+  ctx.drawImage(img,0,0,cv.width,cv.height);
+  orig=ctx.getImageData(0,0,cv.width,cv.height);gain=[1,1,1];pickPt=null;
+  $('cvw').hidden=false;$('modes').hidden=false;$('ocr').disabled=false;
+  setMode('white');e.target.value='';
+};
+function setMode(m){mode=m;$('mWhite').classList.toggle('on',m==='white');$('mPick').classList.toggle('on',m==='pick');
+  $('status').textContent=m==='white'?'写真の中の白い紙・グレーカードをタップしてください（なければ②へ）':'塗料の色が均一な部分をタップしてください'}
+$('mWhite').onclick=()=>setMode('white');$('mPick').onclick=()=>setMode('pick');
+$('mReset').onclick=()=>{gain=[1,1,1];redraw();if(pickPt)sample();toast('補正を解除しました')};
+function avg(data,x,y,r){let s=[0,0,0],n=0;for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++){if(i<0||j<0||i>=cv.width||j>=cv.height)continue;const p=(j*cv.width+i)*4;s[0]+=data[p];s[1]+=data[p+1];s[2]+=data[p+2];n++}return s.map(v=>v/n)}
+function redraw(){
+  const out=new ImageData(new Uint8ClampedArray(orig.data),orig.width,orig.height),d=out.data;
+  if(gain.some(g=>g!==1))for(let p=0;p<d.length;p+=4){d[p]*=gain[0];d[p+1]*=gain[1];d[p+2]*=gain[2]}
+  ctx.putImageData(out,0,0);
+  if(pickPt){ctx.lineWidth=Math.max(2,cv.width/300);ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(pickPt.x,pickPt.y,cv.width/40,0,7);ctx.stroke()}
+}
+cv.addEventListener('click',e=>{
+  if(!orig)return;const r=cv.getBoundingClientRect(),k=cv.width/r.width;
+  const x=Math.round((e.clientX-r.left)*k),y=Math.round((e.clientY-r.top)*k),rad=Math.max(3,Math.round(cv.width/200));
+  if(mode==='white'){
+    const w=avg(orig.data,x,y,rad),m=(w[0]+w[1]+w[2])/3;
+    if(m<30){toast('暗すぎます。明るい白・グレー部分をタップしてください');return}
+    gain=w.map(v=>m/Math.max(v,1));redraw();if(pickPt)sample();
+    toast('白基準で補正しました');setMode('pick');
+  }else{pickPt={x,y,rad};sample()}
+});
+function sample(){
+  redraw();
+  // 元画像の平均値に補正倍率を掛ける（マーカーの影響を受けない）
+  const a=avg(orig.data,pickPt.x,pickPt.y,pickPt.rad);
+  setColor(a.map((v,i)=>Math.max(0,Math.min(255,Math.round(v*gain[i])))));
+}
+function setColor(c){rgb=c;const h=hex(c),k=cmyk(c);$('chip').style.background=h;$('hexIn').value=h;
+  $('vals').innerHTML=`HEX ${h.toUpperCase()}<br>RGB ${c.join(', ')}<br>CMYK ${k.join(', ')}`}
+$('hexIn').oninput=e=>setColor(fromHex(e.target.value));
+
+// ---- サムネイル ----
+function thumb(){
+  const t=document.createElement('canvas');t.width=t.height=96;const tc=t.getContext('2d');
+  if(orig&&pickPt){const s=Math.round(cv.width/6);
+    // マーカー無しで切り出し
+    const out=new ImageData(new Uint8ClampedArray(orig.data),orig.width,orig.height),d=out.data;
+    for(let p=0;p<d.length;p+=4){d[p]*=gain[0];d[p+1]*=gain[1];d[p+2]*=gain[2]}
+    const tmp=document.createElement('canvas');tmp.width=orig.width;tmp.height=orig.height;tmp.getContext('2d').putImageData(out,0,0);
+    tc.drawImage(tmp,pickPt.x-s/2,pickPt.y-s/2,s,s,0,0,96,96);
+    return t.toDataURL('image/jpeg',.7)}
+  return ''
+}
+
+// ---- 文字認識 ----
+let lastField=$('fName'),worker=null;
+document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('focus',()=>lastField=el));
+$('ocr').onclick=async()=>{
+  if(!window.Tesseract){toast('文字認識を読み込み中です。通信を確認してください');return}
+  $('ocr').disabled=true;$('ocrSt').textContent='読み取り中…（初回は辞書の取得に時間がかかります）';
+  try{
+    if(!worker)worker=await Tesseract.createWorker(['jpn','eng']);
+    const src=document.createElement('canvas');src.width=orig.width;src.height=orig.height;src.getContext('2d').putImageData(orig,0,0);
+    const {data}=await worker.recognize(src);
+    const cjk='[\\u3000-\\u30ff\\u4e00-\\u9fff\\uff00-\\uffef]';
+    const lines=data.text.split('\n').map(s=>s.replace(new RegExp(`(${cjk})\\s+(?=${cjk})`,'g'),'$1').trim()).filter(s=>s.length>1);
+    const parts=[...new Set(lines.flatMap(l=>[l,...l.split(/\s+/).filter(w=>w.length>1&&w!==l)]))].slice(0,40);
+    $('ocrChips').innerHTML=parts.map((p,i)=>`<button data-i="${i}">${esc(p)}</button>`).join('');
+    $('ocrChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=parts[+b.dataset.i];lastField.value=lastField.value?lastField.value+' '+t:t;lastField.focus()});
+    $('ocrSt').textContent=parts.length?'入力欄を選んでから文字をタップしてください。':'文字が見つかりませんでした。ラベルに寄って撮影してください。';
+    $('ocrChips').dataset.raw=data.text;
+  }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+err.message}
+  $('ocr').disabled=false;
+};
+
+// ---- 候補（再利用） ----
+function suggest(){
+  const fill=(id,key,base)=>{$(id).innerHTML=[...new Set([...base,...db.map(d=>d[key]).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join('')};
+  fill('dlMaker','maker',[]);fill('dlType','type',['ラッカー','水性アクリル','アクリル','エナメル']);fill('dlFinish','finish',['光沢','半光沢','つや消し','メタリック','パール','クリア'])
+}
+
+// ---- 保存・編集 ----
+const F={name:'fName',maker:'fMaker',code:'fCode',type:'fType',finish:'fFinish',memo:'fMemo'};
+$('save').onclick=()=>{
+  if(!rgb){toast('先に色を取得してください');return}
+  const name=$('fName').value.trim();if(!name){toast('色名を入力してください');$('fName').focus();return}
+  const now=new Date().toISOString(),rec=editId?db.find(d=>d.id===editId):{id:Date.now().toString(36),created:now};
+  for(const k in F)rec[k]=$(F[k]).value.trim();
+  rec.rgb=rgb;rec.hex=hex(rgb);rec.cmyk=cmyk(rgb);rec.updated=now;
+  const t=thumb();if(t)rec.thumb=t;
+  if($('ocrChips').dataset.raw)rec.ocr=$('ocrChips').dataset.raw;
+  if(!editId)db.unshift(rec);
+  if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
+};
+function resetForm(){editId=null;rgb=null;orig=null;pickPt=null;for(const k in F)$(F[k]).value='';
+  $('cvw').hidden=true;$('modes').hidden=true;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
+  $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影';suggest()}
+$('clear').onclick=resetForm;
+function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
+  for(const k in F)$(F[k]).value=r[k]||'';setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
+$('del').onclick=()=>{
+  if($('del').dataset.c!=='1'){$('del').dataset.c='1';$('del').textContent='もう一度押すと削除';setTimeout(()=>{$('del').dataset.c='';$('del').textContent='削除'},3000);return}
+  db=db.filter(d=>d.id!==editId);persist();toast('削除しました');resetForm();show('pal')};
+
+// ---- 一覧 ----
+$('q').oninput=renderList;
+function renderList(){
+  const q=$('q').value.trim().toLowerCase();
+  const rows=db.filter(d=>!q||[d.name,d.maker,d.code,d.type,d.finish,d.memo].join(' ').toLowerCase().includes(q));
+  $('list').innerHTML=rows.length?rows.map(d=>`<div class="item" data-id="${esc(d.id)}"><div class="chip" style="background:${esc(d.hex)}"></div>
+    <div style="flex:1"><b>${esc(d.name)}</b><small>${esc([d.maker,d.code,d.type,d.finish].filter(Boolean).join(' / '))}</small>
+    <small style="display:block;font-family:ui-monospace,Menlo,monospace">${esc(d.hex.toUpperCase())}　CMYK ${esc(d.cmyk.join(','))}</small></div></div>`).join('')
+    :`<div class="empty">${db.length?'該当する色がありません':'まだ色が登録されていません。<br>下の「色を登録」から追加してください。'}</div>`;
+  $('list').querySelectorAll('.item').forEach(el=>el.onclick=()=>edit(el.dataset.id));
+}
+
+// ---- バックアップ ----
+$('exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'paint-palette',ver:1,palette:db},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`palette-${new Date().toLocaleDateString('sv')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:j.palette;if(!Array.isArray(arr))throw 0;
+    const ids=new Set(db.map(d=>d.id));let n=0;for(const r of arr)if(r&&r.id&&Array.isArray(r.rgb)&&!ids.has(r.id)){db.push(r);n++}
+    persist();renderList();suggest();toast(`${n}件を読み込みました`)}catch(_){toast('読み込めないファイルです')}
+  e.target.value=''};
+
+suggest();renderList();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
