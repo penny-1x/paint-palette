@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.07
+  バージョン: v0.08
   改変履歴:
+    v0.08 (2026-12-03) 主要メーカーの「ガイアノーツ」を「ガイアノーツ ラッカー」「ガイア エナメル」に分割し、「Mr.ウェザリングカラー」（油彩）を追加。保存済みの「ガイアノーツ」は種類に応じて置き換え
     v0.07 (2026-12-03) 塗料の種類をラッカー／エナメル／水性／油彩／その他に整理。全メーカー（ドロップダウン含む）で種類を自動選択。複数の種類を扱うメーカーは未選択。保存済みデータの水性系の表記を「水性」に統一
     v0.06 (2026-12-03) 種類「水性アクリル（模型用）」を「水性アクリル」に改名し、「水性アクリル（エマルジョン）」を追加。光沢をボタン選択式に変更。パレット一覧のHEX・CMYK表示を削除。保存済みデータの表記を自動で置き換え
     v0.05 (2026-12-03) メーカー選択を主要メーカー（ボタン）＋その他（ドロップダウン）＋手入力に変更。塗料の種類もボタン選択＋手入力に変更し、主要メーカー選択時に種類を自動選択。文字認識の結果からメーカーを自動選択
@@ -64,7 +65,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.07</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.08</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -163,8 +164,8 @@ const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTi
 // ---- 保存データ ----
 let db=[];
 try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
-// 旧表記の置き換え（v0.06〜v0.07）
-const migrate=d=>{if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';return d};db=db.map(migrate);
+// 旧表記の置き換え（v0.06〜v0.08）
+const migrate=d=>{if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';if(d.maker==='ガイアノーツ'){if(d.type==='ラッカー')d.maker='ガイアノーツ ラッカー';else if(d.type==='エナメル')d.maker='ガイア エナメル'}return d};db=db.map(migrate);
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
 
 // ---- 色変換 ----
@@ -388,14 +389,15 @@ $('ocr').onclick=async()=>{
 // ---- メーカー・塗料の種類 ----
 const LQ='ラッカー',EN='エナメル',AQ='水性',OIL='油彩';
 // メーカーごとの自動選択する種類（複数の種類を扱うメーカーは空＝未選択）
-const MAJOR=['Mr.カラー（GSIクレオス）','水性ホビーカラー（GSIクレオス）','アクリジョン（GSIクレオス）','タミヤ ラッカー','タミヤ 水性アクリル','タミヤ エナメル','ガイアノーツ','フィニッシャーズ','Vallejo','Warhammer (Citadel)','ターナー色彩','AK Interactive','Army Painter'];
+const MAJOR=['Mr.カラー（GSIクレオス）','水性ホビーカラー（GSIクレオス）','アクリジョン（GSIクレオス）','Mr.ウェザリングカラー','タミヤ ラッカー','タミヤ 水性アクリル','タミヤ エナメル','ガイアノーツ ラッカー','ガイア エナメル','フィニッシャーズ','Vallejo','Warhammer (Citadel)','ターナー色彩','AK Interactive','Army Painter'];
 const OTHERS=['QUICK IDEA（Raystudio）','藤倉応用化工','Scale75','AMMO','グリーンマックス','モデルカステン','Monument Hobbies','プロスト','Revell','Humbrol','Testors','Mission Models Paint','Green Stuff World','Two Thin Coats','Life Color','KIMERA MODELS','トアミル','イリサワ'];
 const TYPE_OF={
   'Mr.カラー（GSIクレオス）':LQ,'タミヤ ラッカー':LQ,'フィニッシャーズ':LQ,'藤倉応用化工':LQ,'グリーンマックス':LQ,'モデルカステン':LQ,'プロスト':LQ,'トアミル':LQ,'イリサワ':LQ,
   '水性ホビーカラー（GSIクレオス）':AQ,'タミヤ 水性アクリル':AQ,'アクリジョン（GSIクレオス）':AQ,'Vallejo':AQ,'Warhammer (Citadel)':AQ,'ターナー色彩':AQ,'Army Painter':AQ,'QUICK IDEA（Raystudio）':AQ,
   'Monument Hobbies':AQ,'Mission Models Paint':AQ,'Green Stuff World':AQ,'Two Thin Coats':AQ,'Life Color':AQ,'KIMERA MODELS':AQ,
   'タミヤ エナメル':EN,'Humbrol':EN,'Testors':EN,
-  'ガイアノーツ':'','AK Interactive':'','Scale75':'','AMMO':'','Revell':''};
+  'ガイアノーツ ラッカー':LQ,'ガイア エナメル':EN,'Mr.ウェザリングカラー':OIL,
+  'AK Interactive':'','Scale75':'','AMMO':'','Revell':''};
 const TYPES=[LQ,EN,AQ,OIL],FINISHES=['光沢','半光沢','艶消し','メタリック'],OTHER='その他（手入力）';
 const optHtml=(name,vals)=>vals.map((v,i)=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('');
 $('makerOpts').innerHTML=optHtml('maker',MAJOR);
@@ -418,8 +420,8 @@ radios('maker').forEach(r=>r.onchange=()=>setMaker(r.value,true));
 $('makerSel').onchange=e=>{const v=e.target.value;radios('maker').forEach(r=>r.checked=false);$('fMaker').hidden=v!==OTHER;if(v===OTHER){$('fMaker').focus()}else $('fMaker').value='';setType(TYPE_OF[v]||'')};
 radios('ptype').forEach(r=>r.onchange=()=>{$('fType').hidden=r.value!==OTHER;if(r.value===OTHER)$('fType').focus();else $('fType').value=''});
 // 文字認識の結果からメーカーを推定（メーカー未選択の時だけ）
-const MAKER_KEYS=[[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（GSIクレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（GSIクレオス）'],
-  [/ガイア|GAIA/i,'ガイアノーツ'],[/フィニッシャーズ|FINISHER/i,'フィニッシャーズ'],[/VALLEJO/i,'Vallejo'],[/CITADEL/i,'Warhammer (Citadel)'],[/ARMY\s?PAINTER|WARPAINTS/i,'Army Painter'],[/AK\s?INTERACTIVE/i,'AK Interactive'],
+const MAKER_KEYS=[[/Mr\.?\s?WEATHERING|ウェザリングカラー/i,'Mr.ウェザリングカラー'],[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（GSIクレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（GSIクレオス）'],
+  [/(ガイア|GAIA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(ガイア|GAIA)/is,'ガイア エナメル'],[/(ガイア|GAIA).*(ラッカー|LACQUER)|(ラッカー|LACQUER).*(ガイア|GAIA)/is,'ガイアノーツ ラッカー'],[/フィニッシャーズ|FINISHER/i,'フィニッシャーズ'],[/VALLEJO/i,'Vallejo'],[/CITADEL/i,'Warhammer (Citadel)'],[/ARMY\s?PAINTER|WARPAINTS/i,'Army Painter'],[/AK\s?INTERACTIVE/i,'AK Interactive'],
   [/(タミヤ|TAMIYA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(タミヤ|TAMIYA)/is,'タミヤ エナメル'],[/(タミヤ|TAMIYA).*(LACQUER|ラッカー)|(LACQUER|ラッカー).*(タミヤ|TAMIYA)/is,'タミヤ ラッカー'],[/(タミヤ|TAMIYA).*(ACRYLIC|アクリル)|(ACRYLIC|アクリル).*(タミヤ|TAMIYA)/is,'タミヤ 水性アクリル'],
   [/SCALE\s?75/i,'Scale75'],[/AMMO/i,'AMMO'],[/REVELL/i,'Revell'],[/HUMBROL/i,'Humbrol'],[/TESTORS/i,'Testors'],[/LIFE\s?COLOR/i,'Life Color'],[/MISSION\s?MODELS/i,'Mission Models Paint']];
 function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');const k=MAKER_KEYS.find(([re])=>re.test(t));if(k){setMaker(k[1],true);toast('メーカーを自動選択しました：'+k[1])}}
