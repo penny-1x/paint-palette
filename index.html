@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.30
+  バージョン: v0.31
   改変履歴:
+    v0.31 (2026-12-04) メーカー名の「GSI」を削除、「Raystudio」を「RAY」に変更（保存済みデータも置き換え）。部位画面のボタンを「色を追加」「位置を調整」「部位を削除」の横一列に。プロジェクト画面の部位一覧を「部位一覧を表示する」ボタンで画面下部に表示する方式に変更
     v0.30 (2026-12-04) パレットから削除した色をプロジェクトの全部位からも削除（既存の削除済みの色も起動時に整理）。登録した色の表記を「番号　色名　メーカー名」の太字に統一
     v0.29 (2026-12-04) 拡大縮小でピンの位置がずれる不具合を修正。部位名の下に追加済みの色を表示。部位名の入力ボタン（ベースカラー・1影・2影・BL影・1ハイライト・2ハイライト・その他）を追加
     v0.28 (2026-12-03) 吹き出し（ピン）を指でドラッグして位置を変更できるように
@@ -100,7 +101,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.30</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.31</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -255,7 +256,7 @@ const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTi
 let db=[];
 try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
 // 旧表記の置き換え（v0.06〜v0.08）
-const migrate=d=>{if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';if(d.maker==='ガイアノーツ'){if(d.type==='ラッカー')d.maker='ガイアノーツ ラッカー';else if(d.type==='エナメル')d.maker='ガイア エナメル'}return d};db=db.map(migrate);
+const migrate=d=>{if(d.maker)d.maker=d.maker.replace('（GSIクレオス）','（クレオス）').replace('QUICK IDEA（Raystudio）','QUICK IDEA（RAY）');if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';if(d.maker==='ガイアノーツ'){if(d.type==='ラッカー')d.maker='ガイアノーツ ラッカー';else if(d.type==='エナメル')d.maker='ガイア エナメル'}return d};db=db.map(migrate);
 const ctitle=d=>[d.code,d.name,d.maker].filter(Boolean).join('　');
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
 
@@ -492,11 +493,11 @@ $('ocr').onclick=runOcr;
 // ---- メーカー・塗料の種類 ----
 const LQ='ラッカー',EN='エナメル',AQ='水性',OIL='油彩';
 // メーカーごとの自動選択する種類（複数の種類を扱うメーカーは空＝未選択）
-const MAJOR=['Mr.カラー（GSIクレオス）','水性ホビーカラー（GSIクレオス）','アクリジョン（GSIクレオス）','Mr.ウェザリングカラー','タミヤ ラッカー','タミヤ 水性アクリル','タミヤ エナメル','ガイアノーツ ラッカー','ガイア エナメル','フィニッシャーズ','Vallejo','Warhammer (Citadel)','ターナー色彩','AK Interactive','Army Painter'];
-const OTHERS=['QUICK IDEA（Raystudio）','藤倉応用化工','Scale75','AMMO','グリーンマックス','モデルカステン','Monument Hobbies','プロスト','Revell','Humbrol','Testors','Mission Models Paint','Green Stuff World','Two Thin Coats','Life Color','KIMERA MODELS','トアミル','イリサワ','Kaleido','Dspiae'];
+const MAJOR=['Mr.カラー（クレオス）','水性ホビーカラー（クレオス）','アクリジョン（クレオス）','Mr.ウェザリングカラー','タミヤ ラッカー','タミヤ 水性アクリル','タミヤ エナメル','ガイアノーツ ラッカー','ガイア エナメル','フィニッシャーズ','Vallejo','Warhammer (Citadel)','ターナー色彩','AK Interactive','Army Painter'];
+const OTHERS=['QUICK IDEA（RAY）','藤倉応用化工','Scale75','AMMO','グリーンマックス','モデルカステン','Monument Hobbies','プロスト','Revell','Humbrol','Testors','Mission Models Paint','Green Stuff World','Two Thin Coats','Life Color','KIMERA MODELS','トアミル','イリサワ','Kaleido','Dspiae'];
 const TYPE_OF={
-  'Mr.カラー（GSIクレオス）':LQ,'タミヤ ラッカー':LQ,'フィニッシャーズ':LQ,'藤倉応用化工':LQ,'グリーンマックス':LQ,'モデルカステン':LQ,'プロスト':LQ,'トアミル':LQ,'イリサワ':LQ,
-  '水性ホビーカラー（GSIクレオス）':AQ,'タミヤ 水性アクリル':AQ,'アクリジョン（GSIクレオス）':AQ,'Vallejo':AQ,'Warhammer (Citadel)':AQ,'ターナー色彩':AQ,'Army Painter':AQ,'QUICK IDEA（Raystudio）':AQ,
+  'Mr.カラー（クレオス）':LQ,'タミヤ ラッカー':LQ,'フィニッシャーズ':LQ,'藤倉応用化工':LQ,'グリーンマックス':LQ,'モデルカステン':LQ,'プロスト':LQ,'トアミル':LQ,'イリサワ':LQ,
+  '水性ホビーカラー（クレオス）':AQ,'タミヤ 水性アクリル':AQ,'アクリジョン（クレオス）':AQ,'Vallejo':AQ,'Warhammer (Citadel)':AQ,'ターナー色彩':AQ,'Army Painter':AQ,'QUICK IDEA（RAY）':AQ,
   'Monument Hobbies':AQ,'Mission Models Paint':AQ,'Green Stuff World':AQ,'Two Thin Coats':AQ,'Life Color':AQ,'KIMERA MODELS':AQ,'Kaleido':AQ,'Dspiae':AQ,
   'タミヤ エナメル':EN,'Humbrol':EN,'Testors':EN,
   'ガイアノーツ ラッカー':LQ,'ガイア エナメル':EN,'Mr.ウェザリングカラー':OIL,
@@ -523,10 +524,10 @@ radios('maker').forEach(r=>r.onchange=()=>setMaker(r.value,true));
 $('makerSel').onchange=e=>{const v=e.target.value;radios('maker').forEach(r=>r.checked=false);$('fMaker').hidden=v!==OTHER;if(v===OTHER){$('fMaker').focus()}else $('fMaker').value='';setType(TYPE_OF[v]||'')};
 radios('ptype').forEach(r=>r.onchange=()=>{$('fType').hidden=r.value!==OTHER;if(r.value===OTHER)$('fType').focus();else $('fType').value=''});
 // 文字認識の結果からメーカーを推定（メーカー未選択の時だけ）
-const MAKER_KEYS=[[/Mr\.?\s?WEATHERING|ウェザリングカラー/i,'Mr.ウェザリングカラー'],[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（GSIクレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（GSIクレオス）'],
+const MAKER_KEYS=[[/Mr\.?\s?WEATHERING|ウェザリングカラー/i,'Mr.ウェザリングカラー'],[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（クレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（クレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（クレオス）'],
   [/(ガイア|GAIA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(ガイア|GAIA)/is,'ガイア エナメル'],[/(ガイア|GAIA).*(ラッカー|LACQUER)|(ラッカー|LACQUER).*(ガイア|GAIA)/is,'ガイアノーツ ラッカー'],[/フィニッシャーズ|FINISHER/i,'フィニッシャーズ'],[/VALLEJO/i,'Vallejo'],[/CITADEL/i,'Warhammer (Citadel)'],[/ARMY\s?PAINTER|WARPAINTS/i,'Army Painter'],[/AK\s?INTERACTIVE/i,'AK Interactive'],
   [/(タミヤ|TAMIYA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(タミヤ|TAMIYA)/is,'タミヤ エナメル'],[/(タミヤ|TAMIYA).*(LACQUER|ラッカー)|(LACQUER|ラッカー).*(タミヤ|TAMIYA)/is,'タミヤ ラッカー'],[/(タミヤ|TAMIYA).*(ACRYLIC|アクリル)|(ACRYLIC|アクリル).*(タミヤ|TAMIYA)/is,'タミヤ 水性アクリル'],
-  [/Q?UICK\s?I?DEA|RAY\s?STUDIO|UICK/i,'QUICK IDEA（Raystudio）'],[/KIMERA/i,'KIMERA MODELS'],[/PRO\s?ACRYL|MONUMENT/i,'Monument Hobbies'],[/GREEN\s?STUFF/i,'Green Stuff World'],[/TWO\s?THIN/i,'Two Thin Coats'],[/KALEIDO/i,'Kaleido'],[/DSPIAE/i,'Dspiae'],[/TURNER/i,'ターナー色彩'],
+  [/Q?UICK\s?I?DEA|RAY\s?STUDIO|UICK/i,'QUICK IDEA（RAY）'],[/KIMERA/i,'KIMERA MODELS'],[/PRO\s?ACRYL|MONUMENT/i,'Monument Hobbies'],[/GREEN\s?STUFF/i,'Green Stuff World'],[/TWO\s?THIN/i,'Two Thin Coats'],[/KALEIDO/i,'Kaleido'],[/DSPIAE/i,'Dspiae'],[/TURNER/i,'ターナー色彩'],
   [/SCALE\s?75/i,'Scale75'],[/AMMO/i,'AMMO'],[/REVELL/i,'Revell'],[/HUMBROL/i,'Humbrol'],[/TESTORS/i,'Testors'],[/LIFE\s?COLOR/i,'Life Color'],[/MISSION\s?MODELS/i,'Mission Models Paint']];
 function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');const k=MAKER_KEYS.find(([re])=>re.test(t));if(k){setMaker(k[1],true);toast('メーカー・ブランドを自動選択しました：'+k[1])}}
 
@@ -537,8 +538,8 @@ function loadCat(){if(CAT||catLoading)return catLoading;
   catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x,f])=>({m,s,c,n,x,f:f||'',k:nz(c),kn:(n+' '+s).toLowerCase()}));return CAT})
     .catch(()=>{catLoading=null;$('catSt').textContent='色カタログを読み込めませんでした。通信を確認してください。';return null});return catLoading}
 // 品番の表記ゆれ（Mr.カラーの「C3」→「3」など）を吸収
-const codeKeys=it=>{const k=it.k,ks=[k];if(it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(k))ks.push('C'+k);if(/^0+\d/.test(k))ks.push(k.replace(/^0+/,''));return ks};
-const dispCode=it=>it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(it.c)?'C'+it.c:it.c;
+const codeKeys=it=>{const k=it.k,ks=[k];if(it.m==='Mr.カラー（クレオス）'&&/^\d/.test(k))ks.push('C'+k);if(/^0+\d/.test(k))ks.push(k.replace(/^0+/,''));return ks};
+const dispCode=it=>it.m==='Mr.カラー（クレオス）'&&/^\d/.test(it.c)?'C'+it.c:it.c;
 function catSearch(q){const mk=getMaker(),Q=nz(q),ql=q.trim().toLowerCase();if(!CAT||!ql)return[];
   const pool=CAT.filter(it=>!mk||it.m===mk),exact=[],pre=[],name=[];
   for(const it of pool){const ks=codeKeys(it);if(Q&&ks.includes(Q))exact.push(it);else if(Q&&ks.some(k=>k&&k.startsWith(Q)))pre.push(it);else if(it.kn.includes(ql))name.push(it)}
@@ -690,9 +691,13 @@ function renderPJ(){
       <div class="row" style="margin-top:8px"><input id="ptNew" placeholder="部位名（例：ボンネット）" style="flex:1"><button class="pri" id="ptAdd">追加</button></div>
       <button id="ptAddPin" style="width:100%;margin-top:8px" hidden>写真をタップして位置を指定して追加</button>
       ${placing?`<div class="tgt" style="margin-top:8px">写真の上で「${esc(placing.name)}」の位置をタップしてください <button id="plCancel" style="min-height:32px;margin-left:6px">やめる</button></div>`:''}</div>`+
-      (P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${esc(t.name)}</b><small>${t.items.length}色${t.pos?'・写真に配置済み':''}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)+
+      `<button id="ptListBtn" style="width:100%;margin-top:12px">部位一覧を表示する（${P.parts.length}）</button>`+
+      (PV.list?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:55vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>部位一覧（${P.parts.length}）</b><button id="ptListClose" style="min-height:36px">閉じる</button></div>
+        ${(P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${esc(t.name)}</b><small>${t.items.length}色${t.pos?'・写真に配置済み':''}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)}</div>`:'')+
       `<div class="row" style="margin-top:16px"><button id="pjDel">このプロジェクトを削除</button></div>`;
-    $('pjBack').onclick=()=>{PV.p=null;PV.place=null;renderPJ()};
+    $('pjBack').onclick=()=>{PV.p=null;PV.place=null;PV.list=false;renderPJ()};
+    $('ptListBtn').onclick=()=>{PV.list=!PV.list;renderPJ()};if($('ptListClose'))$('ptListClose').onclick=()=>{PV.list=false;renderPJ()};
     el.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){$('ptNew').value='';$('ptNew').focus()}else $('ptNew').value=v});
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id||PV.t)return;$('pjImgDel').hidden=false;$('ptAddPin').hidden=false;
       $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-50%,calc(-100% - 21px))">${sw(c,18)}${esc(t.name)}</button>`}).join('')}</div>
@@ -716,15 +721,18 @@ function renderPJ(){
     if($('plCancel'))$('plCancel').onclick=()=>{PV.place=null;renderPJ()};
     $('pjName').onchange=e=>{const v=e.target.value.trim();if(v){P.name=v;pSave()}};
     $('ptAdd').onclick=()=>{const n=$('ptNew').value.trim();if(!n){toast('部位の名前を入力してください');return}P.parts.push({id:uid(),name:n,items:[]});pSave();renderPJ()};
-    el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.t=x.dataset.t;PV.open=null;renderPJ();scrollTo(0,0)});
+    el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ();scrollTo(0,0)});
     $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);pSave();PV.p=null;renderPJ()});return}
   // 部位の画面：色の一覧
   el.innerHTML=`<div class="row" style="margin-bottom:10px"><button id="ptBack">← ${esc(P.name)}</button></div>
   <div class="card"><label for="ptName">部位名</label><input id="ptName" value="${esc(T.name)}">
     <label>この部位の色（${T.items.length}色）</label>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${T.items.length?T.items.map(it=>{const d=pal(it.pid);return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;border:1px solid var(--line);border-radius:16px;font-size:13px">${sw(d&&d.hex,22)}<b>${esc(d?ctitle(d):'')}</b></span>`}).join(''):'<span class="st" style="margin:0">まだありません</span>'}</div>
-    <button class="pri" id="ptPick" style="width:100%;margin-top:10px">＋ パレットから色を追加</button>
-    <button id="ptPos" style="width:100%;margin-top:8px">写真上の位置を${T.pos?'変更':'指定'}する</button></div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px">
+      <button class="pri" id="ptPick">色を追加</button>
+      <button id="ptPos">位置を調整</button>
+      <button id="ptDel">部位を削除</button>
+    </div></div>
   <div id="ptPicker" hidden class="card"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`+
   (T.items.length?`<div class="list">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:10px">
     <div style="display:flex;gap:10px;align-items:center" data-o="${i}">${sw(d&&d.hex,44)}<div style="flex:1"><b>${esc(d?ctitle(d):'')}</b>${it.label?`<small style="display:block;color:var(--sub)">用途：${esc(it.label)}</small>`:''}</div><span>${PV.open===i?'▲':'▼'}</span></div>
@@ -732,7 +740,7 @@ function renderPJ(){
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}">この部位から外す</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty">色はまだありません。<br>「パレットから色を追加」で選んでください。</div>`)+
-  `<div class="row" style="margin-top:16px"><button id="ptDel">この部位を削除</button></div>`;
+''; 
   $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
   $('ptPos').onclick=async()=>{if(!await pjImg(P.id)){toast('先にプロジェクトの画面で写真を設定してください');PV.t=null;renderPJ();return}PV.place={p:P.id,t:T.id,name:T.name};PV.t=null;renderPJ();scrollTo(0,0)};
   $('ptName').onchange=e=>{const v=e.target.value.trim();if(v){T.name=v;pSave()}};
