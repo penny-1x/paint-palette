@@ -1,16 +1,27 @@
-// 調色パレット Service Worker  v0.01
-// 改変履歴: v0.01 初版（画面一式をキャッシュしてオフライン起動に対応）
-const C = 'paint-v0.01';
+// 調色パレット Service Worker  v0.02
+// 改変履歴:
+//   v0.02 アプリ本体はネットワーク優先に変更（更新がすぐ反映されるように）。通信できない時はキャッシュで起動
+//   v0.01 初版（画面一式をキャッシュしてオフライン起動に対応）
+const C = 'paint-v0.02';
 const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))));
   self.clients.claim();
 });
+const put = (req, res) => { const cp = res.clone(); caches.open(C).then(c => c.put(req, cp)); };
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-    if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(C).then(c => c.put(e.request, cp)); }
-    return res;
-  })));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  if (new URL(req.url).origin === location.origin) {
+    // アプリ本体：ネットワーク優先
+    e.respondWith(fetch(req).then(res => { if (res.ok) put(req, res); return res; })
+      .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html'))));
+  } else {
+    // 外部ライブラリ（文字認識など）：キャッシュ優先
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res.ok || res.type === 'opaque') put(req, res);
+      return res;
+    })));
+  }
 });
