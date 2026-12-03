@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.19
+  バージョン: v0.20
   改変履歴:
+    v0.20 (2026-12-03) 「← 登録方法に戻る」ボタンを削除。登録画面で下の「色を登録」タブを押すと登録方法の選択に戻る
     v0.19 (2026-12-03) 登録の入口を2択に変更：「手動で登録」（すべて自分で入力）と「メーカーから選ぶ」（メーカー・ブランド→品番のドロップダウンで選ぶと、色名・種類・光沢・色を自動入力）
     v0.18 (2026-12-03) 色カタログにガイアのバーチャロンカラー50色（VO）・ダグラムカラー26色（CB）を追加。色名のない色は品番を色名欄に入れない
     v0.17 (2026-12-03) 色カタログにガイアのメカサフ・NAZCA・ティタノマキア・タクティカルレーベル・DP・鉄道1000・WG・AT・FG（ラッカー）、NAZCAエナメル・FGE（エナメル）を追加
@@ -85,7 +86,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.19</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.20</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -114,7 +115,6 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   </div>
  </div>
  <div id="stepPick" hidden>
-  <div class="row" style="margin-bottom:10px"><button class="backTop">← 登録方法に戻る</button></div>
   <div class="card">
     <h2>メーカーから選ぶ</h2>
     <label for="pkMaker">① メーカー・ブランド</label>
@@ -158,7 +158,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   </div>
  </div>
  <div id="step2" hidden>
-  <div class="row" style="margin-bottom:10px"><button class="backTop">← 登録方法に戻る</button><button id="backPhoto">写真から読み取る</button></div>
+  <div class="row" style="margin-bottom:10px"><button id="backPhoto">写真から読み取る</button></div>
   <div class="tgt" id="autoSt" hidden style="margin-bottom:12px"></div>
   <div class="card">
     <h2>2. 色</h2>
@@ -237,7 +237,7 @@ const fromHex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const cmyk=([r,g,b])=>{const R=r/255,G=g/255,B=b/255,k=1-Math.max(R,G,B);if(k>=1)return[0,0,0,100];return[(1-R-k)/(1-k),(1-G-k)/(1-k),(1-B-k)/(1-k),k].map(v=>Math.round(v*100))};
 
 // ---- 画面切替 ----
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='reg'&&$('v-reg').classList.contains('on')&&!editId){resetForm();return}show(b.dataset.v)});
 function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('v-pal').classList.toggle('on',v==='pal');$('v-reg').classList.toggle('on',v==='reg');if(v==='pal')renderList();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
 
 // ---- 画像・表示（拡大縮小） ----
@@ -539,7 +539,6 @@ $('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value]
 // ---- 登録の2画面 ----
 function step(n){['step0','stepPick','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
 $('backPhoto').onclick=()=>step(1);
-document.querySelectorAll('.backTop').forEach(b=>b.onclick=()=>{if(editId)return step(2);resetForm()});
 $('goManual').onclick=()=>{step(2);$('autoSt').hidden=true};
 // ---- メーカーから選ぶ ----
 $('goPick').onclick=async()=>{step('pick');$('pkSt').textContent='色カタログを読み込み中…';const c=await loadCat();if(!c)return;
