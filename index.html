@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.26
+  バージョン: v0.27
   改変履歴:
+    v0.27 (2026-12-03) 吹き出しの尖った部分の長さを約2倍に
     v0.26 (2026-12-03) ピンを吹き出し形に変更（下向きの三角の先端が部位の位置を指す）
     v0.25 (2026-12-03) プロジェクトの写真を拡大縮小・移動できるように（ピンチ、＋/−/全体ボタン）。ピンの大きさは拡大しても一定
     v0.24 (2026-12-03) プロジェクトに写真を設定し、部位を写真上の位置（ピン）に配置。ピンをタップすると部位のパレットを表示。写真は端末内（IndexedDB）に保存
@@ -72,9 +73,9 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .catres{display:grid;gap:6px;margin-top:6px;max-height:300px;overflow:auto}
 .catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
 .catres small{display:block;color:var(--sub);font-size:12px}
-.pin{position:absolute;transform-origin:50% 100%;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap;margin-top:-9px}
-.pin::after{content:"";position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);border:9px solid transparent;border-top:10px solid #fff;border-bottom:0}
-.pin::before{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:6px solid transparent;border-top:7px solid rgba(0,0,0,.75);border-bottom:0;z-index:1}
+.pin{position:absolute;transform-origin:50% 100%;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap;margin-top:-19px}
+.pin::after{content:"";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);border:9px solid transparent;border-top:20px solid #fff;border-bottom:0}
+.pin::before{content:"";position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);border:6px solid transparent;border-top:14px solid rgba(0,0,0,.75);border-bottom:0;z-index:1}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -96,7 +97,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.26</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.27</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
