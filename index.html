@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.25
+  バージョン: v0.26
   改変履歴:
+    v0.26 (2026-12-03) ピンを吹き出し形に変更（下向きの三角の先端が部位の位置を指す）
     v0.25 (2026-12-03) プロジェクトの写真を拡大縮小・移動できるように（ピンチ、＋/−/全体ボタン）。ピンの大きさは拡大しても一定
     v0.24 (2026-12-03) プロジェクトに写真を設定し、部位を写真上の位置（ピン）に配置。ピンをタップすると部位のパレットを表示。写真は端末内（IndexedDB）に保存
     v0.23 (2026-12-03) 段階2：プロジェクト機能を追加（プロジェクト→部位→色。パレットの色を部位に追加、用途メモ、並べ替え、削除）。バックアップにプロジェクトも含める
@@ -71,6 +72,9 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .catres{display:grid;gap:6px;margin-top:6px;max-height:300px;overflow:auto}
 .catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
 .catres small{display:block;color:var(--sub);font-size:12px}
+.pin{position:absolute;transform-origin:50% 100%;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap;margin-top:-9px}
+.pin::after{content:"";position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);border:9px solid transparent;border-top:10px solid #fff;border-bottom:0}
+.pin::before{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:6px solid transparent;border-top:7px solid rgba(0,0,0,.75);border-bottom:0;z-index:1}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -92,7 +96,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.25</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.26</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -680,7 +684,7 @@ function renderPJ(){
       `<div class="row" style="margin-top:16px"><button id="pjDel">このプロジェクトを削除</button></div>`;
     $('pjBack').onclick=()=>{PV.p=null;PV.place=null;renderPJ()};
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id||PV.t)return;$('pjImgDel').hidden=false;$('ptAddPin').hidden=false;
-      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button data-pin="${esc(t.id)}" style="position:absolute;left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-50%,-50%);min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.65);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap">${sw(c,18)}${esc(t.name)}</button>`}).join('')}</div>
+      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-50%,-100%)">${sw(c,18)}${esc(t.name)}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
       <p class="st">ピンをタップすると、その部位のパレットを開きます。2本指で拡大縮小、1本指で移動できます。</p>`;
       pzSetup(placing,P);
@@ -730,7 +734,7 @@ function pzSetup(placing,P){
   if(PZ.p!==P.id)PZ={z:1,tx:0,ty:0,p:P.id};
   const F=$('pjFig'),I=$('pjIn');
   const apply=()=>{const W=F.clientWidth,H=F.clientHeight;PZ.z=Math.min(8,Math.max(1,PZ.z));PZ.tx=Math.min(0,Math.max(W-W*PZ.z,PZ.tx));PZ.ty=Math.min(0,Math.max(H-H*PZ.z,PZ.ty));
-    I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;I.querySelectorAll('[data-pin]').forEach(b=>b.style.transform=`translate(-50%,-50%) scale(${1/PZ.z})`)};
+    I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;I.querySelectorAll('[data-pin]').forEach(b=>b.style.transform=`translate(-50%,-100%) scale(${1/PZ.z})`)};
   const zoomAt=(f,cx,cy)=>{const r=F.getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-PZ.tx)/PZ.z,iy=(py-PZ.ty)/PZ.z;PZ.z=Math.min(8,Math.max(1,PZ.z*f));PZ.tx=px-ix*PZ.z;PZ.ty=py-iy*PZ.z;apply()};
   const img=I.querySelector('img');if(img.complete)apply();else img.onload=apply;
   const mid=()=>{const r=F.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
