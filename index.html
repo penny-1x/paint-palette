@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.04
+  バージョン: v0.05
   改変履歴:
+    v0.05 (2026-12-03) メーカー選択を主要メーカー（ボタン）＋その他（ドロップダウン）＋手入力に変更。塗料の種類もボタン選択＋手入力に変更し、主要メーカー選択時に種類を自動選択。文字認識の結果からメーカーを自動選択
     v0.04 (2026-12-03) 回転補正を追加（90°回転＋微調整）。文字認識の精度改善：元の解像度で切り出し、白黒化（明るさのムラ対策）、白抜き文字に対応（反転して読み比べ）、白い余白、読み取り方式の自動選択、前処理画像のプレビュー
     v0.03 (2026-12-03) 手順を「塗料の色をタップ」から開始に変更。白基準補正は任意の操作に変更。画面にバージョン表示を追加
     v0.02 (2026-12-03) 写真の拡大縮小・移動（ピンチ/ボタン/ホイール）。文字認識の範囲指定（ドラッグで選択／表示中の範囲）、読み取り範囲と認識箇所を写真上に枠表示
@@ -37,6 +38,9 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .cv canvas{display:block;width:100%;height:100%;touch-action:none}
 .zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
 .zoom button{min-height:40px;min-width:40px;padding:0 10px;background:rgba(0,0,0,.6);color:#fff;border-color:rgba(255,255,255,.3)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}.opt{position:relative}.opt input{position:absolute;opacity:0;width:1px;height:1px}
+.opt span{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:20px;font-size:14px;background:var(--bg);cursor:pointer}
+.opt input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}.opt input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -58,7 +62,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.04</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.05</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -121,12 +125,17 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <p class="st" id="ocrSt">入力欄を選んでから、読み取った文字をタップすると入力されます。</p>
     <div class="chips" id="ocrChips"></div>
     <label for="fName">色名（必須）</label><input id="fName" data-f>
-    <label for="fMaker">メーカー</label><input id="fMaker" list="dlMaker" data-f>
+    <label>メーカー</label>
+    <div class="opts" id="makerOpts"></div>
+    <select id="makerSel" style="margin-top:8px"></select>
+    <input id="fMaker" data-f placeholder="メーカー名を入力" hidden style="margin-top:8px">
     <label for="fCode">品番</label><input id="fCode" data-f>
-    <label for="fType">塗料の種類</label><input id="fType" list="dlType" data-f>
+    <label>塗料の種類</label>
+    <div class="opts" id="typeOpts"></div>
+    <input id="fType" data-f placeholder="種類を入力" hidden style="margin-top:8px">
     <label for="fFinish">光沢</label><input id="fFinish" list="dlFinish" data-f>
     <label for="fMemo">メモ</label><textarea id="fMemo" rows="2" data-f></textarea>
-    <datalist id="dlMaker"></datalist><datalist id="dlType"></datalist><datalist id="dlFinish"></datalist>
+    <datalist id="dlFinish"></datalist>
     <div class="row" style="margin-top:14px">
       <button class="pri" id="save">パレットに保存</button>
       <button id="clear">新規</button>
@@ -367,36 +376,68 @@ $('ocr').onclick=async()=>{
     $('ocrChips').innerHTML=items.slice(0,60).map((p,i)=>`<button data-i="${i}">${esc(p.t)}</button>`).join('');
     $('ocrChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];ocrSel=it.b;render();lastField.value=lastField.value?lastField.value+' '+it.t:it.t;lastField.focus()});
     $('ocrSt').textContent=items.length?`${lines.length}行を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'文字が見つかりませんでした。範囲を1行ずつ選ぶ、回転で文字を水平にする、などを試してください。';
-    $('ocrChips').dataset.raw=raw;
+    $('ocrChips').dataset.raw=raw;guessMaker(raw);
   }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+err.message}
   ocrBusy=null;render();$('ocr').disabled=false;
 };
 
+// ---- メーカー・塗料の種類 ----
+const LQ='ラッカー',EN='エナメル',AQ='水性アクリル（模型用）';
+// 主要メーカーと、選んだ時に自動で選ぶ種類（不明なものは空）
+const MAJOR=[['Mr.カラー（GSIクレオス）',LQ],['水性ホビーカラー（GSIクレオス）',AQ],['アクリジョン（GSIクレオス）',AQ],['タミヤ ラッカー',LQ],['タミヤ 水性アクリル',AQ],['タミヤ エナメル',EN],
+  ['ガイアノーツ',LQ],['フィニッシャーズ',LQ],['Vallejo',AQ],['Warhammer (Citadel)',AQ],['ターナー色彩',''],['AK Interactive',AQ],['Army Painter',AQ]];
+const OTHERS=['QUICK IDEA（Raystudio）','藤倉応用化工','Scale75','AMMO','グリーンマックス','モデルカステン','Monument Hobbies','プロスト','Revell','Humbrol','Testors','Mission Models Paint','Green Stuff World','Two Thin Coats','Life Color','KIMERA MODELS','トアミル','イリサワ'];
+const TYPES=[LQ,EN,AQ,'水性絵具','水性マーカー','油彩'],OTHER='その他（手入力）';
+const optHtml=(name,vals)=>vals.map((v,i)=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('');
+$('makerOpts').innerHTML=optHtml('maker',MAJOR.map(m=>m[0]));
+$('typeOpts').innerHTML=optHtml('ptype',[...TYPES,OTHER]);
+$('makerSel').innerHTML=`<option value="">その他のメーカー（一覧から選ぶ）</option>`+OTHERS.map(v=>`<option>${esc(v)}</option>`).join('')+`<option value="${OTHER}">${OTHER}</option>`;
+const radios=n=>[...document.querySelectorAll(`input[name="${n}"]`)];
+function setType(t){radios('ptype').forEach(r=>r.checked=false);$('fType').hidden=true;$('fType').value='';if(!t)return;
+  const r=radios('ptype').find(r=>r.value===t);if(r)r.checked=true;else{radios('ptype').find(r=>r.value===OTHER).checked=true;$('fType').hidden=false;$('fType').value=t}}
+function getType(){const r=radios('ptype').find(r=>r.checked);if(!r)return'';return r.value===OTHER?$('fType').value.trim():r.value}
+function setMaker(m,auto){radios('maker').forEach(r=>r.checked=false);$('makerSel').value='';$('fMaker').hidden=true;$('fMaker').value='';if(!m)return;
+  const r=radios('maker').find(r=>r.value===m);
+  if(r){r.checked=true;if(auto){const d=MAJOR.find(x=>x[0]===m)[1];setType(d)}}
+  else if(OTHERS.includes(m)){$('makerSel').value=m;if(auto)setType('')}
+  else{$('makerSel').value=OTHER;$('fMaker').hidden=false;$('fMaker').value=m}}
+function getMaker(){const r=radios('maker').find(r=>r.checked);if(r)return r.value;const s=$('makerSel').value;return s===OTHER?$('fMaker').value.trim():s}
+radios('maker').forEach(r=>r.onchange=()=>setMaker(r.value,true));
+$('makerSel').onchange=e=>{const v=e.target.value;radios('maker').forEach(r=>r.checked=false);$('fMaker').hidden=v!==OTHER;if(v===OTHER){$('fMaker').focus()}else $('fMaker').value='';setType('')};
+radios('ptype').forEach(r=>r.onchange=()=>{$('fType').hidden=r.value!==OTHER;if(r.value===OTHER)$('fType').focus();else $('fType').value=''});
+// 文字認識の結果からメーカーを推定（メーカー未選択の時だけ）
+const MAKER_KEYS=[[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（GSIクレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（GSIクレオス）'],
+  [/ガイア|GAIA/i,'ガイアノーツ'],[/フィニッシャーズ|FINISHER/i,'フィニッシャーズ'],[/VALLEJO/i,'Vallejo'],[/CITADEL/i,'Warhammer (Citadel)'],[/ARMY\s?PAINTER|WARPAINTS/i,'Army Painter'],[/AK\s?INTERACTIVE/i,'AK Interactive'],
+  [/(タミヤ|TAMIYA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(タミヤ|TAMIYA)/is,'タミヤ エナメル'],[/(タミヤ|TAMIYA).*(LACQUER|ラッカー)|(LACQUER|ラッカー).*(タミヤ|TAMIYA)/is,'タミヤ ラッカー'],[/(タミヤ|TAMIYA).*(ACRYLIC|アクリル)|(ACRYLIC|アクリル).*(タミヤ|TAMIYA)/is,'タミヤ 水性アクリル'],
+  [/SCALE\s?75/i,'Scale75'],[/AMMO/i,'AMMO'],[/REVELL/i,'Revell'],[/HUMBROL/i,'Humbrol'],[/TESTORS/i,'Testors'],[/LIFE\s?COLOR/i,'Life Color'],[/MISSION\s?MODELS/i,'Mission Models Paint']];
+function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');const k=MAKER_KEYS.find(([re])=>re.test(t));if(k){setMaker(k[1],true);toast('メーカーを自動選択しました：'+k[1])}}
+
 // ---- 候補（再利用） ----
 function suggest(){
   const fill=(id,key,base)=>{$(id).innerHTML=[...new Set([...base,...db.map(d=>d[key]).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join('')};
-  fill('dlMaker','maker',[]);fill('dlType','type',['ラッカー','水性アクリル','アクリル','エナメル']);fill('dlFinish','finish',['光沢','半光沢','つや消し','メタリック','パール','クリア'])
+  fill('dlFinish','finish',['光沢','半光沢','つや消し','メタリック','パール','クリア'])
 }
 
 // ---- 保存・編集 ----
-const F={name:'fName',maker:'fMaker',code:'fCode',type:'fType',finish:'fFinish',memo:'fMemo'};
+const F={name:'fName',code:'fCode',finish:'fFinish',memo:'fMemo'};
 $('save').onclick=()=>{
   if(!rgb){toast('先に色を取得してください');return}
   const name=$('fName').value.trim();if(!name){toast('色名を入力してください');$('fName').focus();return}
   const now=new Date().toISOString(),rec=editId?db.find(d=>d.id===editId):{id:Date.now().toString(36),created:now};
   for(const k in F)rec[k]=$(F[k]).value.trim();
+  rec.maker=getMaker();rec.type=getType();
   rec.rgb=rgb;rec.hex=hex(rgb);rec.cmyk=cmyk(rgb);rec.updated=now;
   const t=thumb();if(t)rec.thumb=t;
   if($('ocrChips').dataset.raw)rec.ocr=$('ocrChips').dataset.raw;
   if(!editId)db.unshift(rec);
   if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
 };
-function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';
+function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');
   $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;$('ocrPrevW').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影';suggest()}
 $('clear').onclick=resetForm;
 function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
-  for(const k in F)$(F[k]).value=r[k]||'';setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
+  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
 $('del').onclick=()=>{
   if($('del').dataset.c!=='1'){$('del').dataset.c='1';$('del').textContent='もう一度押すと削除';setTimeout(()=>{$('del').dataset.c='';$('del').textContent='削除'},3000);return}
   db=db.filter(d=>d.id!==editId);persist();toast('削除しました');resetForm();show('pal')};
