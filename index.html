@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.03
+  バージョン: v0.04
   改変履歴:
+    v0.04 (2026-12-03) 回転補正を追加（90°回転＋微調整）。文字認識の精度改善：元の解像度で切り出し、白黒化（明るさのムラ対策）、白抜き文字に対応（反転して読み比べ）、白い余白、読み取り方式の自動選択、前処理画像のプレビュー
     v0.03 (2026-12-03) 手順を「塗料の色をタップ」から開始に変更。白基準補正は任意の操作に変更。画面にバージョン表示を追加
     v0.02 (2026-12-03) 写真の拡大縮小・移動（ピンチ/ボタン/ホイール）。文字認識の範囲指定（ドラッグで選択／表示中の範囲）、読み取り範囲と認識箇所を写真上に枠表示
     v0.01 (2026-12-03) 初版。段階1「色の登録」：撮影/読込、白基準補正、色取得、文字認識、RGB・CMYK保存、パレット一覧、バックアップ
@@ -57,7 +58,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.03</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.04</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -81,6 +82,14 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <div class="cv" id="cvw" hidden><canvas id="cv"></canvas>
       <div class="zoom"><button id="zOut" aria-label="縮小">－</button><button id="zIn" aria-label="拡大">＋</button><button id="zFit">全体</button></div>
     </div>
+    <div class="row" id="rotRow" hidden style="margin-bottom:8px">
+      <span style="font-size:14px">回転</span>
+      <button id="rL" aria-label="左に90度">⟲ 90°</button>
+      <input id="rot" type="range" min="-45" max="45" step="0.5" value="0" style="flex:1;min-width:120px;padding:0">
+      <button id="rR" aria-label="右に90度">⟳ 90°</button>
+      <span id="rotV" style="font:14px ui-monospace,Menlo,monospace;width:4em;text-align:right">0°</span>
+      <button id="r0">戻す</button>
+    </div>
     <div class="row" id="modes" hidden>
       <button id="mPick">① 塗料の色をタップ</button>
       <button id="mOcr">② 文字の範囲を選ぶ</button>
@@ -90,7 +99,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <button id="mReset">補正を解除</button>
     </div>
     <p class="st" id="status">写真を撮ったら、塗料の色をタップしてください。</p>
-    <p class="st">2本指で拡大縮小、1本指でドラッグすると移動します。</p>
+    <p class="st">2本指で拡大縮小、1本指でドラッグすると移動します。文字が傾いている場合は「回転」で水平にしてください（回転すると、取得位置の印と選択範囲は解除されます）。</p>
   </div>
 
   <div class="card">
@@ -107,6 +116,8 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <h2>3. 名称</h2>
     <div class="tgt" id="ocrTgt" hidden></div>
     <div class="row"><button id="ocr" disabled>文字を読み取る</button><button id="ocrClr" hidden>範囲を解除</button></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input id="ocrBin" type="checkbox" checked style="width:auto">白黒にしてから読み取る（おすすめ）</label>
+    <div id="ocrPrevW" hidden><p class="st" style="margin-bottom:2px">文字認識に渡した画像：</p><img id="ocrPrev" alt="" style="max-width:100%;max-height:140px;border:1px solid var(--line);border-radius:6px;background:#fff"></div>
     <p class="st" id="ocrSt">入力欄を選んでから、読み取った文字をタップすると入力されます。</p>
     <div class="chips" id="ocrChips"></div>
     <label for="fName">色名（必須）</label><input id="fName" data-f>
@@ -158,17 +169,32 @@ const work=document.createElement('canvas'),wctx=work.getContext('2d');
 let orig=null,gain=[1,1,1],mode='',pickPt=null,whitePt=null,rgb=null,editId=null;
 const V={s:1,ox:0,oy:0,fit:1};let dpr=1;
 let ocrRect=null,dragRect=null,ocrBoxes=[],ocrSel=-1,ocrBusy=null;
+let base=null,baseFull=null,ang=0,rot90=0;
+const angRad=()=>(rot90*90+ang)*Math.PI/180;
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const img=await createImageBitmap(f).catch(()=>null);
   if(!img){toast('画像を読み込めませんでした');return}
-  const s=Math.min(1,2000/Math.max(img.width,img.height)),t=document.createElement('canvas');
-  t.width=Math.round(img.width*s);t.height=Math.round(img.height*s);
-  const tc=t.getContext('2d',{willReadFrequently:true});tc.drawImage(img,0,0,t.width,t.height);
-  orig=tc.getImageData(0,0,t.width,t.height);gain=[1,1,1];pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;
-  rebuildWork();$('cvw').hidden=false;$('modes').hidden=false;$('modes2').hidden=false;$('ocr').disabled=false;
+  const mk=m=>{const s=Math.min(1,m/Math.max(img.width,img.height)),t=document.createElement('canvas');t.width=Math.round(img.width*s);t.height=Math.round(img.height*s);t.getContext('2d').drawImage(img,0,0,t.width,t.height);return t};
+  base=mk(2000);baseFull=mk(4032);ang=0;rot90=0;$('rot').value=0;
+  gain=[1,1,1];applyRotation(true);
+  $('cvw').hidden=false;$('modes').hidden=false;$('modes2').hidden=false;$('rotRow').hidden=false;$('ocr').disabled=false;
   sizeCanvas(true);setMode('pick');e.target.value='';
 };
+// 回転：表示・色取得用の画像を作り直す（文字認識は元の解像度から回転して切り出す）
+function applyRotation(reset){
+  const th=angRad(),W=base.width,H=base.height,c=Math.abs(Math.cos(th)),s=Math.abs(Math.sin(th));
+  const t=document.createElement('canvas');t.width=Math.round(W*c+H*s);t.height=Math.round(W*s+H*c);
+  const x=t.getContext('2d',{willReadFrequently:true});x.translate(t.width/2,t.height/2);x.rotate(th);x.drawImage(base,-W/2,-H/2);
+  orig=x.getImageData(0,0,t.width,t.height);pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;rebuildWork();
+  $('rotV').textContent=`${(rot90*90+ang).toFixed(1).replace('.0','')}°`;
+  if(!reset){sizeCanvas(true);render()}
+}
+let rotRaf=0;
+$('rot').oninput=e=>{ang=+e.target.value;cancelAnimationFrame(rotRaf);rotRaf=requestAnimationFrame(()=>applyRotation())};
+$('rL').onclick=()=>{rot90=(rot90+3)%4;applyRotation()};
+$('rR').onclick=()=>{rot90=(rot90+1)%4;applyRotation()};
+$('r0').onclick=()=>{rot90=0;ang=0;$('rot').value=0;applyRotation()};
 function rebuildWork(){
   work.width=orig.width;work.height=orig.height;
   const out=new ImageData(new Uint8ClampedArray(orig.data),orig.width,orig.height),d=out.data;
@@ -280,7 +306,39 @@ function ocrTarget(){
 function ocrHint(){if(!orig){$('ocrTgt').hidden=true;return}$('ocrTgt').hidden=false;$('ocrTgt').textContent='読み取り対象：'+ocrTarget().label;$('ocrClr').hidden=!ocrRect}
 $('ocrClr').onclick=()=>{ocrRect=null;render()};
 const cjk='[\\u3000-\\u30ff\\u4e00-\\u9fff\\uff00-\\uffef]',cjkRe=new RegExp(`(${cjk})\\s+(?=${cjk})`,'g');
-const clean=s=>s.replace(cjkRe,'$1').trim();
+const clean=s=>s.replace(cjkRe,'$1').replace(/^[|｜\[\]\s]+|[|｜\[\]\s]+$/g,'').replace(/\s{2,}/g,' ').trim();  // 枠線の誤認識（|）や連続空白を除去
+// 範囲を元の解像度で切り出す（回転も反映）
+function cropFull(T){
+  const fs=baseFull.width/base.width,M=Math.max(T.w,T.h);
+  const k=Math.min(Math.max(fs,1600/M),3000/M),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(T.w*k));c.height=Math.max(1,Math.round(T.h*k));
+  const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  const th=angRad(),W=base.width,H=base.height;
+  x.setTransform(k,0,0,k,-T.x*k,-T.y*k);x.translate(orig.width/2,orig.height/2);x.rotate(th);x.drawImage(baseFull,-W/2,-H/2,W,H);
+  return{c,k};
+}
+// 前処理：グレースケール→コントラスト調整→（白黒化）→白文字なら反転
+function prep(c,bin,flip){
+  const x=c.getContext('2d',{willReadFrequently:true}),w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,n=w*h,g=new Float32Array(n),hist=new Uint32Array(256);
+  for(let i=0,p=0;i<n;i++,p+=4){const v=.299*d[p]+.587*d[p+1]+.114*d[p+2];g[i]=v;hist[v|0]++}
+  let lo=0,hi=255,a=0;for(;lo<255;lo++){a+=hist[lo];if(a>n*.01)break}a=0;for(;hi>0;hi--){a+=hist[hi];if(a>n*.01)break}
+  const sp=Math.max(1,hi-lo);for(let i=0;i<n;i++){const v=Math.min(255,Math.max(0,(g[i]-lo)*255/sp));g[i]=flip?255-v:v}  // flip: 明暗を反転してから白黒化（白抜き文字用）
+  let out=g;
+  if(bin){ // 明るさのムラに強い局所しきい値（Bradley法）
+    const I=new Float64Array((w+1)*(h+1));
+    for(let y=0;y<h;y++){let r=0;for(let xx=0;xx<w;xx++){r+=g[y*w+xx];I[(y+1)*(w+1)+xx+1]=I[y*(w+1)+xx+1]+r}}
+    const R=Math.max(8,Math.round(Math.min(w,h)/12)),b=new Uint8ClampedArray(n);
+    for(let y=0;y<h;y++){const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);for(let xx=0;xx<w;xx++){const x0=Math.max(0,xx-R),x1=Math.min(w,xx+R+1);
+      const s=I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0],m=s/((x1-x0)*(y1-y0)),v=g[y*w+xx];
+      b[y*w+xx]=v<m*.85?0:255}}
+    out=b;
+  }
+  let dark=0;for(let i=0;i<n;i++)if(out[i]<128)dark++;const inv=dark>n*.5;
+  for(let i=0,p=0;i<n;i++,p+=4){const v=inv?255-out[i]:out[i];d[p]=d[p+1]=d[p+2]=v;d[p+3]=255}
+  x.putImageData(im,0,0);
+  const P=20,f=document.createElement('canvas');f.width=w+P*2;f.height=h+P*2;const fx=f.getContext('2d');fx.fillStyle='#fff';fx.fillRect(0,0,f.width,f.height);fx.drawImage(c,P,P);
+  return{c:f,P,dark:dark/n};
+}
 $('ocr').onclick=async()=>{
   if(!window.Tesseract){toast('文字認識を読み込み中です。通信を確認してください');return}
   const T=ocrTarget();if(T.w<8||T.h<8){toast('範囲が小さすぎます');return}
@@ -288,18 +346,28 @@ $('ocr').onclick=async()=>{
   $('ocrSt').textContent='読み取り中…（初回は辞書の取得に時間がかかります）';
   try{
     if(!worker)worker=await Tesseract.createWorker(['jpn','eng']);
-    // 選択範囲を切り出し、小さい場合は拡大して精度を上げる
-    const sc=Math.min(3,Math.max(1,1200/Math.max(T.w,T.h))),src=document.createElement('canvas');
-    src.width=Math.round(T.w*sc);src.height=Math.round(T.h*sc);
-    const sctx=src.getContext('2d');sctx.imageSmoothingQuality='high';sctx.drawImage(work,T.x,T.y,T.w,T.h,0,0,src.width,src.height);
-    const {data}=await worker.recognize(src);
-    const lines=(data.lines||[]).map(l=>({text:clean(l.text),x:T.x+l.bbox.x0/sc,y:T.y+l.bbox.y0/sc,w:(l.bbox.x1-l.bbox.x0)/sc,h:(l.bbox.y1-l.bbox.y0)/sc})).filter(l=>l.text.length>1);
+    const {c,k}=cropFull(T),c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;c2.getContext('2d').drawImage(c,0,0);
+    const bin=$('ocrBin').checked;let A=prep(c,bin,false);
+    $('ocrPrev').src=A.c.toDataURL('image/png');$('ocrPrevW').hidden=false;
+    // 横長の範囲は1行として、それ以外は文字がまばらな画像として読む
+    const psm=T.w/T.h>=3.5?'7':'11';
+    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1'});
+    const toLines=(data,P)=>(data.lines||[]).filter(l=>l.confidence>=30).map(l=>({text:clean(l.text),conf:l.confidence,x:T.x+(l.bbox.x0-P)/k,y:T.y+(l.bbox.y0-P)/k,w:(l.bbox.x1-l.bbox.x0)/k,h:(l.bbox.y1-l.bbox.y0)/k})).filter(l=>l.text.length>1);
+    let {data}=await worker.recognize(A.c);
+    // 黒い部分が多めの範囲や、読み取りの確からしさが低い場合は、白黒を反転した画像でも読み、確からしさが高い方を採用
+    if((A.dark>.15&&A.dark<.85)||data.confidence<50){
+      $('ocrSt').textContent='読み取り中…（白抜き文字の可能性を確認しています）';
+      const B=prep(c2,bin,true),r2=await worker.recognize(B.c);
+      if(r2.data.confidence>data.confidence){data=r2.data;A=B;$('ocrPrev').src=B.c.toDataURL('image/png')}
+    }
+    let lines=toLines(data,A.P),raw=data.text;
+    lines.sort((a,b)=>a.y-b.y||a.x-b.x);
     ocrBoxes=lines;
     const items=[];lines.forEach((l,i)=>{items.push({t:l.text,b:i});l.text.split(/\s+/).filter(w=>w.length>1&&w!==l.text).forEach(w=>items.push({t:w,b:i}))});
     $('ocrChips').innerHTML=items.slice(0,60).map((p,i)=>`<button data-i="${i}">${esc(p.t)}</button>`).join('');
     $('ocrChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];ocrSel=it.b;render();lastField.value=lastField.value?lastField.value+' '+it.t:it.t;lastField.focus()});
-    $('ocrSt').textContent=items.length?`${lines.length}行を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'文字が見つかりませんでした。範囲を文字に合わせて選び直してください。';
-    $('ocrChips').dataset.raw=data.text;
+    $('ocrSt').textContent=items.length?`${lines.length}行を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'文字が見つかりませんでした。範囲を1行ずつ選ぶ、回転で文字を水平にする、などを試してください。';
+    $('ocrChips').dataset.raw=raw;
   }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+err.message}
   ocrBusy=null;render();$('ocr').disabled=false;
 };
@@ -324,7 +392,7 @@ $('save').onclick=()=>{
   if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
 };
 function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';
-  $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
+  $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;$('ocrPrevW').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影';suggest()}
 $('clear').onclick=resetForm;
 function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
