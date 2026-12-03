@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.20
+  バージョン: v0.21
   改変履歴:
+    v0.21 (2026-12-03) 「写真から読み取る」ボタンを「2. 色」の中に移動。「3. 名称」の「色カタログから探す」欄を削除（内部の照合機能は維持）
     v0.20 (2026-12-03) 「← 登録方法に戻る」ボタンを削除。登録画面で下の「色を登録」タブを押すと登録方法の選択に戻る
     v0.19 (2026-12-03) 登録の入口を2択に変更：「手動で登録」（すべて自分で入力）と「メーカーから選ぶ」（メーカー・ブランド→品番のドロップダウンで選ぶと、色名・種類・光沢・色を自動入力）
     v0.18 (2026-12-03) 色カタログにガイアのバーチャロンカラー50色（VO）・ダグラムカラー26色（CB）を追加。色名のない色は品番を色名欄に入れない
@@ -86,7 +87,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.20</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.21</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -158,10 +159,10 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   </div>
  </div>
  <div id="step2" hidden>
-  <div class="row" style="margin-bottom:10px"><button id="backPhoto">写真から読み取る</button></div>
   <div class="tgt" id="autoSt" hidden style="margin-bottom:12px"></div>
   <div class="card">
     <h2>2. 色</h2>
+    <button id="backPhoto" style="width:100%;margin-bottom:10px">写真から読み取る</button>
     <div class="sw">
       <div class="chip" id="chip"></div>
       <div class="vals" id="vals">未取得</div>
@@ -193,10 +194,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <label>塗料の種類</label>
     <div class="opts" id="typeOpts"></div>
     <input id="fType" data-f placeholder="種類を入力" hidden style="margin-top:8px">
-    <label for="catQ">色カタログから探す（品番・色名）</label>
-    <input id="catQ" type="search" placeholder="例：C3、XF-1、H57、Red">
-    <p class="st" id="catSt">メーカー・ブランドを選ぶと、そのブランドの色だけを探します。</p>
-    <div class="catres" id="catRes"></div>
+    <div hidden><input id="catQ" type="search"><p id="catSt"></p><div id="catRes"></div></div>
     <label>光沢</label>
     <div class="opts" id="finishOpts"></div>
     <label for="fMemo">メモ</label><textarea id="fMemo" rows="2" data-f></textarea>
