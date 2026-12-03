@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.08
+  バージョン: v0.09
   改変履歴:
+    v0.09 (2026-12-03) 色カタログ（公開データの近似値、約5,800色）を追加：品番・色名で検索して色を取り込み、文字認識の品番から自動取り込み。カラーチャートでの微調整、カタログ／写真／調整後の見比べを追加
     v0.08 (2026-12-03) 主要メーカーの「ガイアノーツ」を「ガイアノーツ ラッカー」「ガイア エナメル」に分割し、「Mr.ウェザリングカラー」（油彩）を追加。保存済みの「ガイアノーツ」は種類に応じて置き換え。（追記）表示名を「メーカー・ブランド」に変更、Kaleido・Dspiae（水性）を追加
     v0.07 (2026-12-03) 塗料の種類をラッカー／エナメル／水性／油彩／その他に整理。全メーカー（ドロップダウン含む）で種類を自動選択。複数の種類を扱うメーカーは未選択。保存済みデータの水性系の表記を「水性」に統一
     v0.06 (2026-12-03) 種類「水性アクリル（模型用）」を「水性アクリル」に改名し、「水性アクリル（エマルジョン）」を追加。光沢をボタン選択式に変更。パレット一覧のHEX・CMYK表示を削除。保存済みデータの表記を自動で置き換え
@@ -44,6 +45,15 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .opts{display:flex;flex-wrap:wrap;gap:6px}.opt{position:relative}.opt input{position:absolute;opacity:0;width:1px;height:1px}
 .opt span{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:20px;font-size:14px;background:var(--bg);cursor:pointer}
 .opt input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}.opt input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.cmp{display:flex;gap:8px;margin:10px 0}.cmp button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;min-height:auto;font-size:12px}
+.cmp i{display:block;width:100%;height:34px;border-radius:6px;border:1px solid var(--line)}.cmp button:disabled{opacity:.35}
+.svw{position:relative;height:170px;border-radius:8px;overflow:hidden;touch-action:none}.svw canvas{width:100%;height:100%;display:block}
+.svw b{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none}
+#hue{width:100%;height:28px;margin-top:8px;padding:0;-webkit-appearance:none;appearance:none;border-radius:14px;background:linear-gradient(90deg,red,#ff0,lime,cyan,blue,#f0f,red)}
+#hue::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #333}
+.catres{display:grid;gap:6px;margin-top:6px;max-height:300px;overflow:auto}
+.catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
+.catres small{display:block;color:var(--sub);font-size:12px}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -65,7 +75,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.08</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.09</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -79,6 +89,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">読み込み<input id="imp" type="file" accept="application/json" hidden></label>
     </div>
     <p class="st">データはこのiPhoneのブラウザ内に保存されます。定期的に書き出してください。</p>
+    <p class="st">色カタログ：<a href="https://github.com/Arcturus5404/miniature-paints">miniature-paints</a>（MIT License, © 2022 Rick Fleuren）のデータを使用。値は非公式の近似値です。</p>
   </div>
 </section>
 
@@ -115,8 +126,17 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <div class="chip" id="chip"></div>
       <div class="vals" id="vals">未取得</div>
     </div>
-    <label>手動で微調整</label>
-    <input id="hexIn" type="color" value="#808080" style="height:44px;padding:2px">
+    <div class="cmp">
+      <button id="cmpCat" disabled><i></i>カタログ</button>
+      <button id="cmpPhoto" disabled><i></i>写真</button>
+      <button id="cmpNow" disabled><i></i>調整後（保存される色）</button>
+    </div>
+    <p class="st">カタログ・写真の色をタップすると、その色に戻せます。</p>
+    <label>カラーチャートで微調整</label>
+    <div class="svw" id="svw"><canvas id="sv"></canvas><b id="svDot"></b></div>
+    <input id="hue" type="range" min="0" max="360" step="1" value="0" aria-label="色相">
+    <label for="hexTxt">HEXで入力</label>
+    <input id="hexTxt" maxlength="7" placeholder="#RRGGBB" autocapitalize="characters" style="font-family:ui-monospace,Menlo,monospace">
   </div>
 
   <div class="card">
@@ -136,6 +156,10 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <label>塗料の種類</label>
     <div class="opts" id="typeOpts"></div>
     <input id="fType" data-f placeholder="種類を入力" hidden style="margin-top:8px">
+    <label for="catQ">色カタログから探す（品番・色名）</label>
+    <input id="catQ" type="search" placeholder="例：C3、XF-1、H57、Red">
+    <p class="st" id="catSt">メーカー・ブランドを選ぶと、そのブランドの色だけを探します。</p>
+    <div class="catres" id="catRes"></div>
     <label>光沢</label>
     <div class="opts" id="finishOpts"></div>
     <label for="fMemo">メモ</label><textarea id="fMemo" rows="2" data-f></textarea>
@@ -175,7 +199,7 @@ const cmyk=([r,g,b])=>{const R=r/255,G=g/255,B=b/255,k=1-Math.max(R,G,B);if(k>=1
 
 // ---- 画面切替 ----
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('v-pal').classList.toggle('on',v==='pal');$('v-reg').classList.toggle('on',v==='reg');if(v==='pal')renderList();window.scrollTo(0,0)}
+function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('v-pal').classList.toggle('on',v==='pal');$('v-reg').classList.toggle('on',v==='reg');if(v==='pal')renderList();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
 
 // ---- 画像・表示（拡大縮小） ----
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -296,10 +320,29 @@ function tap(p){
     render();toast('白基準で補正しました'+(pickPt?'。色も再計算しました':''));setMode('pick');
   }else{pickPt={x:p.x,y:p.y,rad};sample();render()}
 }
-function sample(){const a=avg(orig.data,pickPt.x,pickPt.y,pickPt.rad);setColor(a.map((v,i)=>Math.max(0,Math.min(255,Math.round(v*gain[i])))))}
-function setColor(c){rgb=c;const h=hex(c),k=cmyk(c);$('chip').style.background=h;$('hexIn').value=h;
-  $('vals').innerHTML=`HEX ${h.toUpperCase()}<br>RGB ${c.join(', ')}<br>CMYK ${k.join(', ')}`}
-$('hexIn').oninput=e=>setColor(fromHex(e.target.value));
+function sample(){const a=avg(orig.data,pickPt.x,pickPt.y,pickPt.rad);photoVal=a.map((v,i)=>Math.max(0,Math.min(255,Math.round(v*gain[i]))));setColor(photoVal)}
+let catVal=null,photoVal=null,catItem=null;
+function setColor(c,o={}){rgb=c;const h=hex(c),k=cmyk(c);$('chip').style.background=h;if(!o.typing)$('hexTxt').value=h.toUpperCase();
+  $('vals').innerHTML=`HEX ${h.toUpperCase()}<br>RGB ${c.join(', ')}<br>CMYK ${k.join(', ')}`;if(!o.picker)syncPicker(c);updCmp()}
+function updCmp(){const s=(id,v)=>{const b=$(id);b.disabled=!v;b.querySelector('i').style.background=v?hex(v):''};s('cmpCat',catVal);s('cmpPhoto',photoVal);s('cmpNow',rgb)}
+$('cmpCat').onclick=()=>catVal&&setColor(catVal);$('cmpPhoto').onclick=()=>photoVal&&setColor(photoVal);
+$('hexTxt').oninput=e=>{const v=e.target.value.trim();if(/^#?[0-9a-f]{6}$/i.test(v))setColor(fromHex(v[0]==='#'?v:'#'+v),{typing:1})};
+// ---- カラーチャート（色相・彩度・明るさ） ----
+const HSV={h:0,s:0,v:.5},svc=$('sv'),svx=svc.getContext('2d');
+function rgb2hsv([r,g,b]){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;let h=0;
+  if(d){h=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return{h,s:M?d/M:0,v:M}}
+function hsv2rgb({h,s,v}){const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};return[f(5),f(3),f(1)]}
+function drawSV(){const w=svc.clientWidth,hh=svc.clientHeight;if(!w)return;const d=devicePixelRatio||1;svc.width=w*d;svc.height=hh*d;
+  svx.fillStyle=`hsl(${HSV.h},100%,50%)`;svx.fillRect(0,0,svc.width,svc.height);
+  let g=svx.createLinearGradient(0,0,svc.width,0);g.addColorStop(0,'#fff');g.addColorStop(1,'rgba(255,255,255,0)');svx.fillStyle=g;svx.fillRect(0,0,svc.width,svc.height);
+  g=svx.createLinearGradient(0,0,0,svc.height);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#000');svx.fillStyle=g;svx.fillRect(0,0,svc.width,svc.height);
+  $('svDot').style.left=(HSV.s*100)+'%';$('svDot').style.top=((1-HSV.v)*100)+'%'}
+function syncPicker(c){const t=rgb2hsv(c);if(t.s>0&&t.v>0)HSV.h=t.h;HSV.s=t.s;HSV.v=t.v;$('hue').value=Math.round(HSV.h);drawSV()}
+$('hue').oninput=e=>{HSV.h=+e.target.value;drawSV();if(rgb)setColor(hsv2rgb(HSV),{picker:1})};
+const svMove=e=>{const r=svc.getBoundingClientRect();HSV.s=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));HSV.v=Math.min(1,Math.max(0,1-(e.clientY-r.top)/r.height));drawSV();setColor(hsv2rgb(HSV),{picker:1})};
+let svDown=false;svc.addEventListener('pointerdown',e=>{svDown=true;svc.setPointerCapture(e.pointerId);svMove(e)});
+svc.addEventListener('pointermove',e=>svDown&&svMove(e));svc.addEventListener('pointerup',()=>svDown=false);svc.addEventListener('pointercancel',()=>svDown=false);
+addEventListener('resize',drawSV);
 
 // ---- サムネイル ----
 function thumb(){
@@ -381,7 +424,7 @@ $('ocr').onclick=async()=>{
     $('ocrChips').innerHTML=items.slice(0,60).map((p,i)=>`<button data-i="${i}">${esc(p.t)}</button>`).join('');
     $('ocrChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];ocrSel=it.b;render();lastField.value=lastField.value?lastField.value+' '+it.t:it.t;lastField.focus()});
     $('ocrSt').textContent=items.length?`${lines.length}行を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'文字が見つかりませんでした。範囲を1行ずつ選ぶ、回転で文字を水平にする、などを試してください。';
-    $('ocrChips').dataset.raw=raw;guessMaker(raw);
+    $('ocrChips').dataset.raw=raw;guessMaker(raw);autoCat([...new Set(lines.flatMap(l=>[l.text,...l.text.split(/\s+/)]))]);
   }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+err.message}
   ocrBusy=null;render();$('ocr').disabled=false;
 };
@@ -426,6 +469,39 @@ const MAKER_KEYS=[[/Mr\.?\s?WEATHERING|ウェザリングカラー/i,'Mr.ウェ�
   [/SCALE\s?75/i,'Scale75'],[/AMMO/i,'AMMO'],[/REVELL/i,'Revell'],[/HUMBROL/i,'Humbrol'],[/TESTORS/i,'Testors'],[/LIFE\s?COLOR/i,'Life Color'],[/MISSION\s?MODELS/i,'Mission Models Paint']];
 function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');const k=MAKER_KEYS.find(([re])=>re.test(t));if(k){setMaker(k[1],true);toast('メーカー・ブランドを自動選択しました：'+k[1])}}
 
+// ---- 色カタログ（公開データの近似値） ----
+let CAT=null,catLoading=null;
+const nz=s=>String(s||'').toUpperCase().replace(/[\s\-‐－ー._]/g,'');
+function loadCat(){if(CAT||catLoading)return catLoading;
+  catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x])=>({m,s,c,n,x,k:nz(c),kn:n.toLowerCase()}));return CAT})
+    .catch(()=>{catLoading=null;$('catSt').textContent='色カタログを読み込めませんでした。通信を確認してください。';return null});return catLoading}
+// 品番の表記ゆれ（Mr.カラーの「C3」→「3」など）を吸収
+const codeKeys=it=>{const k=it.k;return it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(k)?[k,'C'+k]:[k]};
+const dispCode=it=>it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(it.c)?'C'+it.c:it.c;
+function catSearch(q){const mk=getMaker(),Q=nz(q),ql=q.trim().toLowerCase();if(!CAT||!ql)return[];
+  const pool=CAT.filter(it=>!mk||it.m===mk),exact=[],pre=[],name=[];
+  for(const it of pool){const ks=codeKeys(it);if(Q&&ks.includes(Q))exact.push(it);else if(Q&&ks.some(k=>k&&k.startsWith(Q)))pre.push(it);else if(it.kn.includes(ql))name.push(it)}
+  return[...exact,...pre,...name].slice(0,40)}
+function renderCat(){const q=$('catQ').value,mk=getMaker();
+  if(!CAT){$('catSt').textContent='色カタログを読み込み中…';loadCat().then(c=>c&&renderCat());return}
+  const res=catSearch(q),n=mk?CAT.filter(it=>it.m===mk).length:CAT.length;
+  $('catSt').textContent=!q.trim()?(mk?`${mk}：${n}色を収録。品番か色名を入力してください。`:(n+'色を収録（メーカー・ブランドを選ぶと絞り込めます）')):(res.length?`${res.length}件`+(res.length>=40?'（上位40件）':'')+'。タップすると色を取り込みます。':'見つかりませんでした。'+(mk&&!CAT.some(it=>it.m===mk)?'このメーカー・ブランドはカタログに未収録です。':''));
+  $('catRes').innerHTML=res.map((it,i)=>`<button data-i="${i}"><i style="background:${esc(it.x)}"></i><span><b>${esc(dispCode(it))} ${esc(it.n)}</b><small>${esc(it.m)}／${esc(it.s)}</small></span></button>`).join('');
+  $('catRes').querySelectorAll('button').forEach(b=>b.onclick=()=>applyCat(res[+b.dataset.i]))}
+function applyCat(it,auto){catItem=it;catVal=fromHex(it.x);setColor(catVal);
+  if(!getMaker())setMaker(it.m,true);
+  if(!$('fCode').value.trim()||auto)$('fCode').value=dispCode(it);
+  if(!$('fName').value.trim()&&it.n)$('fName').value=it.n;
+  $('catRes').innerHTML='';$('catQ').value='';$('catSt').textContent=`取り込みました：${dispCode(it)} ${it.n}（${it.m}）`;
+  if(auto)toast(`カタログから色を取り込みました：${dispCode(it)}`)}
+$('catQ').oninput=renderCat;$('catQ').onfocus=()=>{loadCat();renderCat()};
+radios('maker').forEach(r=>r.addEventListener('change',()=>$('catQ').value&&renderCat()));$('makerSel').addEventListener('change',()=>$('catQ').value&&renderCat());
+// 品番からの自動取り込み（候補が1つに絞れた時だけ）
+async function autoCat(texts){const c=await loadCat();if(!c||catItem)return;const mk=getMaker();
+  for(const t of texts){const Q=nz(t);if(Q.length<2||!/\d/.test(Q))continue;
+    const hit=c.filter(it=>(!mk||it.m===mk)&&codeKeys(it).includes(Q));if(hit.length===1){applyCat(hit[0],true);return true}}}
+$('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value])});
+
 // ---- 候補（再利用） ----
 
 // ---- 保存・編集 ----
@@ -436,18 +512,19 @@ $('save').onclick=()=>{
   const now=new Date().toISOString(),rec=editId?db.find(d=>d.id===editId):{id:Date.now().toString(36),created:now};
   for(const k in F)rec[k]=$(F[k]).value.trim();
   rec.maker=getMaker();rec.type=getType();rec.finish=getFinish();
+  rec.catalogHex=catVal?hex(catVal):(rec.catalogHex||'');rec.photoHex=photoVal?hex(photoVal):(rec.photoHex||'');if(catItem)rec.catalog={set:catItem.s,code:catItem.c,name:catItem.n};
   rec.rgb=rgb;rec.hex=hex(rgb);rec.cmyk=cmyk(rgb);rec.updated=now;
   const t=thumb();if(t)rec.thumb=t;
   if($('ocrChips').dataset.raw)rec.ocr=$('ocrChips').dataset.raw;
   if(!editId)db.unshift(rec);
   if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
 };
-function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');setFinish('');
+function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');setFinish('');catVal=photoVal=catItem=null;$('catQ').value='';$('catRes').innerHTML='';$('catSt').textContent='メーカー・ブランドを選ぶと、そのブランドの色だけを探します。';$('hexTxt').value='';updCmp();
   $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;$('ocrPrevW').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影'}
 $('clear').onclick=resetForm;
 function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
-  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
+  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');catVal=r.catalogHex?fromHex(r.catalogHex):null;photoVal=r.photoHex?fromHex(r.photoHex):null;setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
 $('del').onclick=()=>{
   if($('del').dataset.c!=='1'){$('del').dataset.c='1';$('del').textContent='もう一度押すと削除';setTimeout(()=>{$('del').dataset.c='';$('del').textContent='削除'},3000);return}
   db=db.filter(d=>d.id!==editId);persist();toast('削除しました');resetForm();show('pal')};
