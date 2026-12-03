@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.23
+  バージョン: v0.24
   改変履歴:
+    v0.24 (2026-12-03) プロジェクトに写真を設定し、部位を写真上の位置（ピン）に配置。ピンをタップすると部位のパレットを表示。写真は端末内（IndexedDB）に保存
     v0.23 (2026-12-03) 段階2：プロジェクト機能を追加（プロジェクト→部位→色。パレットの色を部位に追加、用途メモ、並べ替え、削除）。バックアップにプロジェクトも含める
     v0.22 (2026-12-03) 「写真から読み取る」をカメラのライブ画面に変更。撮影せずに画面をタップした場所の色を読み取る
     v0.21 (2026-12-03) 「写真から読み取る」ボタンを「2. 色」の中に移動。「3. 名称」の「色カタログから探す」欄を削除（内部の照合機能は維持）
@@ -90,7 +91,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.23</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.24</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -647,7 +648,14 @@ const PKEY='paintProjects.v1';let PJ=[];
 try{PJ=JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){PJ=[]}
 const pSave=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PJ))}catch(e){toast('保存に失敗しました')}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let PV={p:null,t:null,open:null};// 表示中のプロジェクトID・部位ID・開いている色
+let PV={p:null,t:null,open:null,place:null};
+// 写真は容量が大きいのでIndexedDBに保存（キー：プロジェクトID）
+const IDB=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,ng)=>{const r=indexedDB.open('paintImgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}));
+  const tx=(m,f)=>open().then(d=>new Promise((ok,ng)=>{const t=d.transaction('img',m),s=t.objectStore('img'),q=f(s);t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ng(t.error)}));
+  return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+const imgCache={};
+async function pjImg(id){if(!(id in imgCache)){try{imgCache[id]=await IDB.get(id)||''}catch(e){imgCache[id]=''}}return imgCache[id]}
+function shrink(file){return new Promise(async(ok,ng)=>{try{const b=await createImageBitmap(file),s=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82))}catch(e){ng(e)}})}// 表示中のプロジェクトID・部位ID・開いている色
 const pal=id=>db.find(d=>d.id===id);
 const sw=(hx,s=36)=>`<i style="display:inline-block;width:${s}px;height:${s}px;border-radius:6px;border:1px solid var(--line);flex:none;background:${hx?esc(hx):'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)'}"></i>`;
 function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';const t=btn.textContent;btn.textContent='もう一度押すと削除';setTimeout(()=>{btn.dataset.c='';btn.textContent=t},3000);return}fn()}
@@ -659,20 +667,37 @@ function renderPJ(){
     $('pjAdd').onclick=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}PJ.unshift({id:uid(),name:n,parts:[]});pSave();renderPJ()};
     el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{PV.p=x.dataset.p;renderPJ();scrollTo(0,0)});return}
   if(!T){PV.t=null;
+    const placing=PV.place&&PV.place.p===P.id?PV.place:null;
     el.innerHTML=`<div class="row" style="margin-bottom:10px"><button id="pjBack">← プロジェクト一覧</button></div>
     <div class="card"><label for="pjName">プロジェクト名</label><input id="pjName" value="${esc(P.name)}">
-      <div class="row" style="margin-top:10px"><input id="ptNew" placeholder="部位を追加（例：頭）" style="flex:1"><button class="pri" id="ptAdd">追加</button></div></div>`+
-      (P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${esc(t.name)}</b><small>${t.items.length}色</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)+
+      <div id="pjFigW" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">写真を設定<input id="pjImgIn" type="file" accept="image/*" hidden></label><button id="pjImgDel" hidden>写真を外す</button></div>
+      <div class="row" style="margin-top:10px"><input id="ptNew" placeholder="部位を追加（例：ボンネット）" style="flex:1"><button class="pri" id="ptAdd">追加</button></div>
+      <button id="ptAddPin" style="width:100%;margin-top:8px" hidden>写真をタップして位置を指定して追加</button>
+      ${placing?`<div class="tgt" style="margin-top:8px">写真の上で「${esc(placing.name)}」の位置をタップしてください <button id="plCancel" style="min-height:32px;margin-left:6px">やめる</button></div>`:''}</div>`+
+      (P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${esc(t.name)}</b><small>${t.items.length}色${t.pos?'・写真に配置済み':''}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)+
       `<div class="row" style="margin-top:16px"><button id="pjDel">このプロジェクトを削除</button></div>`;
-    $('pjBack').onclick=()=>{PV.p=null;renderPJ()};
+    $('pjBack').onclick=()=>{PV.p=null;PV.place=null;renderPJ()};
+    pjImg(P.id).then(src=>{if(!src||PV.p!==P.id||PV.t)return;$('pjImgDel').hidden=false;$('ptAddPin').hidden=false;
+      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:manipulation"><img src="${src}" style="width:100%;display:block" alt="">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button data-pin="${esc(t.id)}" style="position:absolute;left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-50%,-50%);min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.65);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap">${sw(c,18)}${esc(t.name)}</button>`}).join('')}</div>
+      <p class="st">ピンをタップすると、その部位のパレットを開きます。</p>`;
+      $('pjFigW').querySelectorAll('[data-pin]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing)return;PV.t=x.dataset.pin;PV.open=null;renderPJ();scrollTo(0,0)});
+      $('pjFig').onclick=e=>{if(!placing)return;const r=$('pjFig').getBoundingClientRect(),pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+        if(placing.t){const t=P.parts.find(t=>t.id===placing.t);if(t)t.pos=pos}else P.parts.push({id:uid(),name:placing.name,items:[],pos});
+        PV.place=null;pSave();renderPJ();toast('位置を設定しました')}});
+    $('pjImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await shrink(f);await IDB.put(P.id,d);imgCache[P.id]=d;toast('写真を設定しました');renderPJ()}catch(err){toast('写真を保存できませんでした')}};
+    $('pjImgDel').onclick=e=>confirm2(e.target,'',async()=>{await IDB.del(P.id);imgCache[P.id]='';P.parts.forEach(t=>delete t.pos);pSave();renderPJ()});
+    $('ptAddPin').onclick=()=>{const n=$('ptNew').value.trim();if(!n){toast('先に部位の名前を入力してください');$('ptNew').focus();return}PV.place={p:P.id,name:n};renderPJ()};
+    if($('plCancel'))$('plCancel').onclick=()=>{PV.place=null;renderPJ()};
     $('pjName').onchange=e=>{const v=e.target.value.trim();if(v){P.name=v;pSave()}};
     $('ptAdd').onclick=()=>{const n=$('ptNew').value.trim();if(!n){toast('部位の名前を入力してください');return}P.parts.push({id:uid(),name:n,items:[]});pSave();renderPJ()};
     el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.t=x.dataset.t;PV.open=null;renderPJ();scrollTo(0,0)});
-    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{PJ=PJ.filter(p=>p!==P);pSave();PV.p=null;renderPJ()});return}
+    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);pSave();PV.p=null;renderPJ()});return}
   // 部位の画面：色の一覧
   el.innerHTML=`<div class="row" style="margin-bottom:10px"><button id="ptBack">← ${esc(P.name)}</button></div>
   <div class="card"><label for="ptName">部位名</label><input id="ptName" value="${esc(T.name)}">
-    <button class="pri" id="ptPick" style="width:100%;margin-top:10px">＋ パレットから色を追加</button></div>
+    <button class="pri" id="ptPick" style="width:100%;margin-top:10px">＋ パレットから色を追加</button>
+    <button id="ptPos" style="width:100%;margin-top:8px">写真上の位置を${T.pos?'変更':'指定'}する</button></div>
   <div id="ptPicker" hidden class="card"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`+
   (T.items.length?`<div class="list">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:10px">
     <div style="display:flex;gap:10px;align-items:center" data-o="${i}">${sw(d&&d.hex,44)}<div style="flex:1"><b>${esc(it.label||(d?d.name:'（パレットから削除された色）'))}</b><small style="display:block;color:var(--sub)">${d?esc([d.name,d.maker,d.code].filter(Boolean).join(' / ')):''}</small></div><span>${PV.open===i?'▲':'▼'}</span></div>
@@ -682,6 +707,7 @@ function renderPJ(){
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}">この部位から外す</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty">色はまだありません。<br>「パレットから色を追加」で選んでください。</div>`)+
   `<div class="row" style="margin-top:16px"><button id="ptDel">この部位を削除</button></div>`;
   $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
+  $('ptPos').onclick=async()=>{if(!await pjImg(P.id)){toast('先にプロジェクトの画面で写真を設定してください');PV.t=null;renderPJ();return}PV.place={p:P.id,t:T.id,name:T.name};PV.t=null;renderPJ();scrollTo(0,0)};
   $('ptName').onchange=e=>{const v=e.target.value.trim();if(v){T.name=v;pSave()}};
   const drawPL=()=>{const q=$('ptQ').value.trim().toLowerCase(),rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
     $('ptPL').innerHTML=rows.length?rows.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1"><b>${esc(d.name)}</b><small>${esc([d.maker,d.code].filter(Boolean).join(' / '))}</small></div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):'<div class="empty">パレットに色がありません</div>';
