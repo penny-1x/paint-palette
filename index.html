@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.06
+  バージョン: v0.07
   改変履歴:
+    v0.07 (2026-12-03) 塗料の種類をラッカー／エナメル／水性／油彩／その他に整理。全メーカー（ドロップダウン含む）で種類を自動選択。複数の種類を扱うメーカーは未選択。保存済みデータの水性系の表記を「水性」に統一
     v0.06 (2026-12-03) 種類「水性アクリル（模型用）」を「水性アクリル」に改名し、「水性アクリル（エマルジョン）」を追加。光沢をボタン選択式に変更。パレット一覧のHEX・CMYK表示を削除。保存済みデータの表記を自動で置き換え
     v0.05 (2026-12-03) メーカー選択を主要メーカー（ボタン）＋その他（ドロップダウン）＋手入力に変更。塗料の種類もボタン選択＋手入力に変更し、主要メーカー選択時に種類を自動選択。文字認識の結果からメーカーを自動選択
     v0.04 (2026-12-03) 回転補正を追加（90°回転＋微調整）。文字認識の精度改善：元の解像度で切り出し、白黒化（明るさのムラ対策）、白抜き文字に対応（反転して読み比べ）、白い余白、読み取り方式の自動選択、前処理画像のプレビュー
@@ -63,7 +64,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.06</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.07</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -162,8 +163,8 @@ const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTi
 // ---- 保存データ ----
 let db=[];
 try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
-// 旧表記の置き換え（v0.06）
-const migrate=d=>{if(d.type==='水性アクリル（模型用）')d.type='水性アクリル';if(d.finish==='つや消し')d.finish='艶消し';return d};db=db.map(migrate);
+// 旧表記の置き換え（v0.06〜v0.07）
+const migrate=d=>{if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';return d};db=db.map(migrate);
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
 
 // ---- 色変換 ----
@@ -385,14 +386,19 @@ $('ocr').onclick=async()=>{
 };
 
 // ---- メーカー・塗料の種類 ----
-const LQ='ラッカー',EN='エナメル',AQ='水性アクリル';
-// 主要メーカーと、選んだ時に自動で選ぶ種類（不明なものは空）
-const MAJOR=[['Mr.カラー（GSIクレオス）',LQ],['水性ホビーカラー（GSIクレオス）',AQ],['アクリジョン（GSIクレオス）',AQ],['タミヤ ラッカー',LQ],['タミヤ 水性アクリル',AQ],['タミヤ エナメル',EN],
-  ['ガイアノーツ',LQ],['フィニッシャーズ',LQ],['Vallejo',AQ],['Warhammer (Citadel)',AQ],['ターナー色彩',''],['AK Interactive',AQ],['Army Painter',AQ]];
+const LQ='ラッカー',EN='エナメル',AQ='水性',OIL='油彩';
+// メーカーごとの自動選択する種類（複数の種類を扱うメーカーは空＝未選択）
+const MAJOR=['Mr.カラー（GSIクレオス）','水性ホビーカラー（GSIクレオス）','アクリジョン（GSIクレオス）','タミヤ ラッカー','タミヤ 水性アクリル','タミヤ エナメル','ガイアノーツ','フィニッシャーズ','Vallejo','Warhammer (Citadel)','ターナー色彩','AK Interactive','Army Painter'];
 const OTHERS=['QUICK IDEA（Raystudio）','藤倉応用化工','Scale75','AMMO','グリーンマックス','モデルカステン','Monument Hobbies','プロスト','Revell','Humbrol','Testors','Mission Models Paint','Green Stuff World','Two Thin Coats','Life Color','KIMERA MODELS','トアミル','イリサワ'];
-const TYPES=[LQ,EN,AQ,'水性アクリル（エマルジョン）','水性絵具','水性マーカー','油彩'],FINISHES=['光沢','半光沢','艶消し','メタリック'],OTHER='その他（手入力）';
+const TYPE_OF={
+  'Mr.カラー（GSIクレオス）':LQ,'タミヤ ラッカー':LQ,'フィニッシャーズ':LQ,'藤倉応用化工':LQ,'グリーンマックス':LQ,'モデルカステン':LQ,'プロスト':LQ,'トアミル':LQ,'イリサワ':LQ,
+  '水性ホビーカラー（GSIクレオス）':AQ,'タミヤ 水性アクリル':AQ,'アクリジョン（GSIクレオス）':AQ,'Vallejo':AQ,'Warhammer (Citadel)':AQ,'ターナー色彩':AQ,'Army Painter':AQ,'QUICK IDEA（Raystudio）':AQ,
+  'Monument Hobbies':AQ,'Mission Models Paint':AQ,'Green Stuff World':AQ,'Two Thin Coats':AQ,'Life Color':AQ,'KIMERA MODELS':AQ,
+  'タミヤ エナメル':EN,'Humbrol':EN,'Testors':EN,
+  'ガイアノーツ':'','AK Interactive':'','Scale75':'','AMMO':'','Revell':''};
+const TYPES=[LQ,EN,AQ,OIL],FINISHES=['光沢','半光沢','艶消し','メタリック'],OTHER='その他（手入力）';
 const optHtml=(name,vals)=>vals.map((v,i)=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('');
-$('makerOpts').innerHTML=optHtml('maker',MAJOR.map(m=>m[0]));
+$('makerOpts').innerHTML=optHtml('maker',MAJOR);
 $('typeOpts').innerHTML=optHtml('ptype',[...TYPES,OTHER]);
 $('finishOpts').innerHTML=optHtml('finish',FINISHES);
 const setFinish=f=>radios('finish').forEach(r=>r.checked=r.value===f);
@@ -404,12 +410,12 @@ function setType(t){radios('ptype').forEach(r=>r.checked=false);$('fType').hidde
 function getType(){const r=radios('ptype').find(r=>r.checked);if(!r)return'';return r.value===OTHER?$('fType').value.trim():r.value}
 function setMaker(m,auto){radios('maker').forEach(r=>r.checked=false);$('makerSel').value='';$('fMaker').hidden=true;$('fMaker').value='';if(!m)return;
   const r=radios('maker').find(r=>r.value===m);
-  if(r){r.checked=true;if(auto){const d=MAJOR.find(x=>x[0]===m)[1];setType(d)}}
-  else if(OTHERS.includes(m)){$('makerSel').value=m;if(auto)setType('')}
+  if(r){r.checked=true;if(auto)setType(TYPE_OF[m]||'')}
+  else if(OTHERS.includes(m)){$('makerSel').value=m;if(auto)setType(TYPE_OF[m]||'')}
   else{$('makerSel').value=OTHER;$('fMaker').hidden=false;$('fMaker').value=m}}
 function getMaker(){const r=radios('maker').find(r=>r.checked);if(r)return r.value;const s=$('makerSel').value;return s===OTHER?$('fMaker').value.trim():s}
 radios('maker').forEach(r=>r.onchange=()=>setMaker(r.value,true));
-$('makerSel').onchange=e=>{const v=e.target.value;radios('maker').forEach(r=>r.checked=false);$('fMaker').hidden=v!==OTHER;if(v===OTHER){$('fMaker').focus()}else $('fMaker').value='';setType('')};
+$('makerSel').onchange=e=>{const v=e.target.value;radios('maker').forEach(r=>r.checked=false);$('fMaker').hidden=v!==OTHER;if(v===OTHER){$('fMaker').focus()}else $('fMaker').value='';setType(TYPE_OF[v]||'')};
 radios('ptype').forEach(r=>r.onchange=()=>{$('fType').hidden=r.value!==OTHER;if(r.value===OTHER)$('fType').focus();else $('fType').value=''});
 // 文字認識の結果からメーカーを推定（メーカー未選択の時だけ）
 const MAKER_KEYS=[[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（GSIクレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（GSIクレオス）'],
