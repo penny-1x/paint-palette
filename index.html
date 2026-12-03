@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.05
+  バージョン: v0.06
   改変履歴:
+    v0.06 (2026-12-03) 種類「水性アクリル（模型用）」を「水性アクリル」に改名し、「水性アクリル（エマルジョン）」を追加。光沢をボタン選択式に変更。パレット一覧のHEX・CMYK表示を削除。保存済みデータの表記を自動で置き換え
     v0.05 (2026-12-03) メーカー選択を主要メーカー（ボタン）＋その他（ドロップダウン）＋手入力に変更。塗料の種類もボタン選択＋手入力に変更し、主要メーカー選択時に種類を自動選択。文字認識の結果からメーカーを自動選択
     v0.04 (2026-12-03) 回転補正を追加（90°回転＋微調整）。文字認識の精度改善：元の解像度で切り出し、白黒化（明るさのムラ対策）、白抜き文字に対応（反転して読み比べ）、白い余白、読み取り方式の自動選択、前処理画像のプレビュー
     v0.03 (2026-12-03) 手順を「塗料の色をタップ」から開始に変更。白基準補正は任意の操作に変更。画面にバージョン表示を追加
@@ -62,7 +63,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.05</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.06</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -133,9 +134,9 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <label>塗料の種類</label>
     <div class="opts" id="typeOpts"></div>
     <input id="fType" data-f placeholder="種類を入力" hidden style="margin-top:8px">
-    <label for="fFinish">光沢</label><input id="fFinish" list="dlFinish" data-f>
+    <label>光沢</label>
+    <div class="opts" id="finishOpts"></div>
     <label for="fMemo">メモ</label><textarea id="fMemo" rows="2" data-f></textarea>
-    <datalist id="dlFinish"></datalist>
     <div class="row" style="margin-top:14px">
       <button class="pri" id="save">パレットに保存</button>
       <button id="clear">新規</button>
@@ -161,6 +162,8 @@ const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTi
 // ---- 保存データ ----
 let db=[];
 try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
+// 旧表記の置き換え（v0.06）
+const migrate=d=>{if(d.type==='水性アクリル（模型用）')d.type='水性アクリル';if(d.finish==='つや消し')d.finish='艶消し';return d};db=db.map(migrate);
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
 
 // ---- 色変換 ----
@@ -382,15 +385,18 @@ $('ocr').onclick=async()=>{
 };
 
 // ---- メーカー・塗料の種類 ----
-const LQ='ラッカー',EN='エナメル',AQ='水性アクリル（模型用）';
+const LQ='ラッカー',EN='エナメル',AQ='水性アクリル';
 // 主要メーカーと、選んだ時に自動で選ぶ種類（不明なものは空）
 const MAJOR=[['Mr.カラー（GSIクレオス）',LQ],['水性ホビーカラー（GSIクレオス）',AQ],['アクリジョン（GSIクレオス）',AQ],['タミヤ ラッカー',LQ],['タミヤ 水性アクリル',AQ],['タミヤ エナメル',EN],
   ['ガイアノーツ',LQ],['フィニッシャーズ',LQ],['Vallejo',AQ],['Warhammer (Citadel)',AQ],['ターナー色彩',''],['AK Interactive',AQ],['Army Painter',AQ]];
 const OTHERS=['QUICK IDEA（Raystudio）','藤倉応用化工','Scale75','AMMO','グリーンマックス','モデルカステン','Monument Hobbies','プロスト','Revell','Humbrol','Testors','Mission Models Paint','Green Stuff World','Two Thin Coats','Life Color','KIMERA MODELS','トアミル','イリサワ'];
-const TYPES=[LQ,EN,AQ,'水性絵具','水性マーカー','油彩'],OTHER='その他（手入力）';
+const TYPES=[LQ,EN,AQ,'水性アクリル（エマルジョン）','水性絵具','水性マーカー','油彩'],FINISHES=['光沢','半光沢','艶消し','メタリック'],OTHER='その他（手入力）';
 const optHtml=(name,vals)=>vals.map((v,i)=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join('');
 $('makerOpts').innerHTML=optHtml('maker',MAJOR.map(m=>m[0]));
 $('typeOpts').innerHTML=optHtml('ptype',[...TYPES,OTHER]);
+$('finishOpts').innerHTML=optHtml('finish',FINISHES);
+const setFinish=f=>radios('finish').forEach(r=>r.checked=r.value===f);
+const getFinish=()=>(radios('finish').find(r=>r.checked)||{}).value||'';
 $('makerSel').innerHTML=`<option value="">その他のメーカー（一覧から選ぶ）</option>`+OTHERS.map(v=>`<option>${esc(v)}</option>`).join('')+`<option value="${OTHER}">${OTHER}</option>`;
 const radios=n=>[...document.querySelectorAll(`input[name="${n}"]`)];
 function setType(t){radios('ptype').forEach(r=>r.checked=false);$('fType').hidden=true;$('fType').value='';if(!t)return;
@@ -413,31 +419,27 @@ const MAKER_KEYS=[[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオ�
 function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');const k=MAKER_KEYS.find(([re])=>re.test(t));if(k){setMaker(k[1],true);toast('メーカーを自動選択しました：'+k[1])}}
 
 // ---- 候補（再利用） ----
-function suggest(){
-  const fill=(id,key,base)=>{$(id).innerHTML=[...new Set([...base,...db.map(d=>d[key]).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join('')};
-  fill('dlFinish','finish',['光沢','半光沢','つや消し','メタリック','パール','クリア'])
-}
 
 // ---- 保存・編集 ----
-const F={name:'fName',code:'fCode',finish:'fFinish',memo:'fMemo'};
+const F={name:'fName',code:'fCode',memo:'fMemo'};
 $('save').onclick=()=>{
   if(!rgb){toast('先に色を取得してください');return}
   const name=$('fName').value.trim();if(!name){toast('色名を入力してください');$('fName').focus();return}
   const now=new Date().toISOString(),rec=editId?db.find(d=>d.id===editId):{id:Date.now().toString(36),created:now};
   for(const k in F)rec[k]=$(F[k]).value.trim();
-  rec.maker=getMaker();rec.type=getType();
+  rec.maker=getMaker();rec.type=getType();rec.finish=getFinish();
   rec.rgb=rgb;rec.hex=hex(rgb);rec.cmyk=cmyk(rgb);rec.updated=now;
   const t=thumb();if(t)rec.thumb=t;
   if($('ocrChips').dataset.raw)rec.ocr=$('ocrChips').dataset.raw;
   if(!editId)db.unshift(rec);
   if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
 };
-function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');
+function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');setFinish('');
   $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;$('ocrPrevW').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
-  $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影';suggest()}
+  $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影'}
 $('clear').onclick=resetForm;
 function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
-  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
+  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg')}
 $('del').onclick=()=>{
   if($('del').dataset.c!=='1'){$('del').dataset.c='1';$('del').textContent='もう一度押すと削除';setTimeout(()=>{$('del').dataset.c='';$('del').textContent='削除'},3000);return}
   db=db.filter(d=>d.id!==editId);persist();toast('削除しました');resetForm();show('pal')};
@@ -449,7 +451,7 @@ function renderList(){
   const rows=db.filter(d=>!q||[d.name,d.maker,d.code,d.type,d.finish,d.memo].join(' ').toLowerCase().includes(q));
   $('list').innerHTML=rows.length?rows.map(d=>`<div class="item" data-id="${esc(d.id)}"><div class="chip" style="background:${esc(d.hex)}"></div>
     <div style="flex:1"><b>${esc(d.name)}</b><small>${esc([d.maker,d.code,d.type,d.finish].filter(Boolean).join(' / '))}</small>
-    <small style="display:block;font-family:ui-monospace,Menlo,monospace">${esc(d.hex.toUpperCase())}　CMYK ${esc(d.cmyk.join(','))}</small></div></div>`).join('')
+</div></div>`).join('')
     :`<div class="empty">${db.length?'該当する色がありません':'まだ色が登録されていません。<br>下の「色を登録」から追加してください。'}</div>`;
   $('list').querySelectorAll('.item').forEach(el=>el.onclick=()=>edit(el.dataset.id));
 }
@@ -459,11 +461,11 @@ $('exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'paint-palette',ver:
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`palette-${new Date().toLocaleDateString('sv')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:j.palette;if(!Array.isArray(arr))throw 0;
-    const ids=new Set(db.map(d=>d.id));let n=0;for(const r of arr)if(r&&r.id&&Array.isArray(r.rgb)&&!ids.has(r.id)){db.push(r);n++}
-    persist();renderList();suggest();toast(`${n}件を読み込みました`)}catch(_){toast('読み込めないファイルです')}
+    const ids=new Set(db.map(d=>d.id));let n=0;for(const r of arr)if(r&&r.id&&Array.isArray(r.rgb)&&!ids.has(r.id)){db.push(migrate(r));n++}
+    persist();renderList();toast(`${n}件を読み込みました`)}catch(_){toast('読み込めないファイルです')}
   e.target.value=''};
 
-suggest();renderList();
+renderList();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
