@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.10
+  バージョン: v0.11
   改変履歴:
+    v0.11 (2026-12-03) 文字認識を英数字に特化：英語の辞書のみ使用、通常と明暗反転の2回読み取りで結果を統合、確からしさ60%以上の英数字の単語だけを候補に表示。ブランド名の自動判別にQUICK IDEA、KIMERA、Monumentなどを追加（多少の誤読も許容）
     v0.10 (2026-12-03) 登録を2画面に分割。写真画面の「色を登録」で自動認識（文字認識→メーカー・ブランド推定→カタログ照合）を開始し、入力画面に結果を自動入力
     v0.09 (2026-12-03) 色カタログ（公開データの近似値、約5,800色）を追加：品番・色名で検索して色を取り込み、文字認識の品番から自動取り込み。カラーチャートでの微調整、カタログ／写真／調整後の見比べを追加
     v0.08 (2026-12-03) 主要メーカーの「ガイアノーツ」を「ガイアノーツ ラッカー」「ガイア エナメル」に分割し、「Mr.ウェザリングカラー」（油彩）を追加。保存済みの「ガイアノーツ」は種類に応じて置き換え。（追記）表示名を「メーカー・ブランド」に変更、Kaleido・Dspiae（水性）を追加
@@ -76,7 +77,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.10</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.11</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -413,29 +414,36 @@ async function runOcr(){
   $('ocr').disabled=true;ocrBusy=T;ocrBoxes=[];ocrSel=-1;render();
   $('ocrSt').textContent='読み取り中…（初回は辞書の取得に時間がかかります）';
   try{
-    if(!worker)worker=await Tesseract.createWorker(['jpn','eng']);
+    // 英数字（ブランド名・品番）に特化：英語の辞書だけを使う
+    if(!worker)worker=await Tesseract.createWorker(['eng']);
     const {c,k}=cropFull(T),c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;c2.getContext('2d').drawImage(c,0,0);
-    const bin=$('ocrBin').checked;let A=prep(c,bin,false);
+    const bin=$('ocrBin').checked,A=prep(c,bin,false);
     $('ocrPrev').src=A.c.toDataURL('image/png');$('ocrPrevW').hidden=false;
-    // 横長の範囲は1行として、それ以外は文字がまばらな画像として読む
     const psm=T.w/T.h>=3.5?'7':'11';
-    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1'});
-    const toLines=(data,P)=>(data.lines||[]).filter(l=>l.confidence>=30).map(l=>({text:clean(l.text),conf:l.confidence,x:T.x+(l.bbox.x0-P)/k,y:T.y+(l.bbox.y0-P)/k,w:(l.bbox.x1-l.bbox.x0)/k,h:(l.bbox.y1-l.bbox.y0)/k})).filter(l=>l.text.length>1);
-    let {data}=await worker.recognize(A.c);
-    // 黒い部分が多めの範囲や、読み取りの確からしさが低い場合は、白黒を反転した画像でも読み、確からしさが高い方を採用
-    if((A.dark>.15&&A.dark<.85)||data.confidence<50){
-      $('ocrSt').textContent='読み取り中…（白抜き文字の可能性を確認しています）';
-      const B=prep(c2,bin,true),r2=await worker.recognize(B.c);
-      if(r2.data.confidence>data.confidence){data=r2.data;A=B;$('ocrPrev').src=B.c.toDataURL('image/png')}
+    await worker.setParameters({tessedit_pageseg_mode:psm});
+    // 通常の画像と、明暗を反転した画像（白抜き文字用）の両方を読み、確からしい英数字だけを集める
+    const passes=[A];if(bin)passes.push(prep(c2,bin,true));
+    const cw=t=>t.replace(/[^A-Za-z0-9.\-\/#]/g,'').replace(/^[.\-\/]+|[.\-\/]+$/g,'');
+    const box=(b,P)=>({x:T.x+(b.x0-P)/k,y:T.y+(b.y0-P)/k,w:(b.x1-b.x0)/k,h:(b.y1-b.y0)/k});
+    const ov=(a,b)=>{const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),hh=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);return w>0&&hh>0?w*hh/Math.min(a.w*a.h,b.w*b.h):0};
+    let words=[];const phrases=[];
+    for(let i=0;i<passes.length;i++){
+      if(i)$('ocrSt').textContent='読み取り中…（白抜き文字を確認しています）';
+      const {data}=await worker.recognize(passes[i].c),P=passes[i].P;
+      for(const l of data.lines||[]){
+        const ws=(l.words||[]).filter(w=>w.confidence>=60).map(w=>({text:cw(w.text),conf:w.confidence,...box(w.bbox,P)})).filter(w=>w.text.length>=2);
+        for(const w of ws){const o=words.findIndex(m=>ov(m,w)>.5);if(o<0)words.push(w);else if(w.conf>words[o].conf)words[o]=w}
+        if(ws.length>1)phrases.push(ws.map(w=>w.text).join(' '));
+      }
     }
-    let lines=toLines(data,A.P),raw=data.text;
-    lines.sort((a,b)=>a.y-b.y||a.x-b.x);
-    ocrBoxes=lines;
-    const items=[];lines.forEach((l,i)=>{items.push({t:l.text,b:i});l.text.split(/\s+/).filter(w=>w.length>1&&w!==l.text).forEach(w=>items.push({t:w,b:i}))});
+    words.sort((a,b)=>(Math.abs(a.y-b.y)<Math.min(a.h,b.h)/2?a.x-b.x:a.y-b.y));
+    ocrBoxes=words;
+    const items=[...new Set(phrases)].filter(t=>!words.some(w=>w.text===t)).map(t=>({t,b:-1})).concat(words.map((w,i)=>({t:w.text,b:i})));
     $('ocrChips').innerHTML=items.slice(0,60).map((p,i)=>`<button data-i="${i}">${esc(p.t)}</button>`).join('');
     $('ocrChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];ocrSel=it.b;render();lastField.value=lastField.value?lastField.value+' '+it.t:it.t;lastField.focus()});
-    $('ocrSt').textContent=items.length?`${lines.length}行を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'文字が見つかりませんでした。範囲を1行ずつ選ぶ、回転で文字を水平にする、などを試してください。';
-    $('ocrChips').dataset.raw=raw;guessMaker(raw);autoCat([...new Set(lines.flatMap(l=>[l.text,...l.text.split(/\s+/)]))]);
+    $('ocrSt').textContent=words.length?`${words.length}語を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'英数字が見つかりませんでした。範囲をラベルの文字に合わせる、回転で文字を水平にする、などを試してください。';
+    const raw=[...new Set(phrases)].concat(words.map(w=>w.text)).join('\n');
+    $('ocrChips').dataset.raw=raw;guessMaker(raw);autoCat(words.map(w=>w.text));
   }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+err.message}
   ocrBusy=null;render();$('ocr').disabled=false;
 }
@@ -478,6 +486,7 @@ radios('ptype').forEach(r=>r.onchange=()=>{$('fType').hidden=r.value!==OTHER;if(
 const MAKER_KEYS=[[/Mr\.?\s?WEATHERING|ウェザリングカラー/i,'Mr.ウェザリングカラー'],[/Mr\.?\s?COLOR|Mr\.?カラー/i,'Mr.カラー（GSIクレオス）'],[/水性ホビーカラー|AQUEOUS/i,'水性ホビーカラー（GSIクレオス）'],[/アクリジョン|ACRYSION/i,'アクリジョン（GSIクレオス）'],
   [/(ガイア|GAIA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(ガイア|GAIA)/is,'ガイア エナメル'],[/(ガイア|GAIA).*(ラッカー|LACQUER)|(ラッカー|LACQUER).*(ガイア|GAIA)/is,'ガイアノーツ ラッカー'],[/フィニッシャーズ|FINISHER/i,'フィニッシャーズ'],[/VALLEJO/i,'Vallejo'],[/CITADEL/i,'Warhammer (Citadel)'],[/ARMY\s?PAINTER|WARPAINTS/i,'Army Painter'],[/AK\s?INTERACTIVE/i,'AK Interactive'],
   [/(タミヤ|TAMIYA).*(エナメル|ENAMEL)|(エナメル|ENAMEL).*(タミヤ|TAMIYA)/is,'タミヤ エナメル'],[/(タミヤ|TAMIYA).*(LACQUER|ラッカー)|(LACQUER|ラッカー).*(タミヤ|TAMIYA)/is,'タミヤ ラッカー'],[/(タミヤ|TAMIYA).*(ACRYLIC|アクリル)|(ACRYLIC|アクリル).*(タミヤ|TAMIYA)/is,'タミヤ 水性アクリル'],
+  [/Q?UICK\s?I?DEA|RAY\s?STUDIO|UICK/i,'QUICK IDEA（Raystudio）'],[/KIMERA/i,'KIMERA MODELS'],[/PRO\s?ACRYL|MONUMENT/i,'Monument Hobbies'],[/GREEN\s?STUFF/i,'Green Stuff World'],[/TWO\s?THIN/i,'Two Thin Coats'],[/KALEIDO/i,'Kaleido'],[/DSPIAE/i,'Dspiae'],[/TURNER/i,'ターナー色彩'],
   [/SCALE\s?75/i,'Scale75'],[/AMMO/i,'AMMO'],[/REVELL/i,'Revell'],[/HUMBROL/i,'Humbrol'],[/TESTORS/i,'Testors'],[/LIFE\s?COLOR/i,'Life Color'],[/MISSION\s?MODELS/i,'Mission Models Paint']];
 function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');const k=MAKER_KEYS.find(([re])=>re.test(t));if(k){setMaker(k[1],true);toast('メーカー・ブランドを自動選択しました：'+k[1])}}
 
