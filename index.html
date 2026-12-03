@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.21
+  バージョン: v0.22
   改変履歴:
+    v0.22 (2026-12-03) 「写真から読み取る」をカメラのライブ画面に変更。撮影せずに画面をタップした場所の色を読み取る
     v0.21 (2026-12-03) 「写真から読み取る」ボタンを「2. 色」の中に移動。「3. 名称」の「色カタログから探す」欄を削除（内部の照合機能は維持）
     v0.20 (2026-12-03) 「← 登録方法に戻る」ボタンを削除。登録画面で下の「色を登録」タブを押すと登録方法の選択に戻る
     v0.19 (2026-12-03) 登録の入口を2択に変更：「手動で登録」（すべて自分で入力）と「メーカーから選ぶ」（メーカー・ブランド→品番のドロップダウンで選ぶと、色名・種類・光沢・色を自動入力）
@@ -38,6 +39,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#17181b);--card:light-dark(#fff,#222429);--ink:light-dark(#1d1f24,#ecebe7);--sub:light-dark(#6b6a66,#9c9b97);--line:light-dark(#dcd8cf,#34363c);--acc:#d6342b}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(72px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 header{padding:14px 16px 6px}h1{font-size:22px;margin:0}
 section{display:none;padding:8px 16px}section.on{display:block}
@@ -87,7 +89,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.21</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.22</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -162,7 +164,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   <div class="tgt" id="autoSt" hidden style="margin-bottom:12px"></div>
   <div class="card">
     <h2>2. 色</h2>
-    <button id="backPhoto" style="width:100%;margin-bottom:10px">写真から読み取る</button>
+    <button id="backPhoto" style="width:100%;margin-bottom:10px">カメラで色を読み取る</button>
     <div class="sw">
       <div class="chip" id="chip"></div>
       <div class="vals" id="vals">未取得</div>
@@ -211,6 +213,19 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   <button data-v="pal" class="on">パレット</button>
   <button data-v="reg">色を登録</button>
 </nav>
+<div id="camOv" hidden style="position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column">
+  <div style="position:relative;flex:1;overflow:hidden">
+    <video id="camV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video>
+    <div id="camMk" hidden style="position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none"></div>
+    <p style="position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000;margin:0">色を読み取りたい場所をタップ</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#111;color:#fff">
+    <div id="camSw" style="width:48px;height:48px;border-radius:8px;border:1px solid #555;flex:none"></div>
+    <div id="camHex" style="flex:1;font:15px ui-monospace,Menlo,monospace">未選択</div>
+    <button id="camClose" style="background:#333;color:#fff;border-color:#555">閉じる</button>
+    <button id="camUse" class="pri" disabled>この色を使う</button>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.js" defer></script>
@@ -536,7 +551,28 @@ $('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value]
 
 // ---- 登録の2画面 ----
 function step(n){['step0','stepPick','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
-$('backPhoto').onclick=()=>step(1);
+// ---- カメラで色を読み取る（撮影せずにタップした場所の色を取得） ----
+let camStream=null,camCol=null;
+$('backPhoto').onclick=async()=>{
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+  catch(e){toast('カメラを起動できませんでした（カメラの利用を許可してください）');return}
+  $('camV').srcObject=camStream;$('camOv').hidden=false;$('camMk').hidden=true;camCol=null;$('camUse').disabled=true;$('camSw').style.background='';$('camHex').textContent='未選択';
+  try{await $('camV').play()}catch(e){}
+};
+function camStop(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;$('camV').srcObject=null;$('camOv').hidden=true}
+$('camClose').onclick=camStop;
+$('camUse').onclick=()=>{if(!camCol)return;photoVal=camCol;setColor(camCol);camStop();toast('カメラの色を取り込みました')};
+$('camV').addEventListener('click',e=>{
+  const v=$('camV'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+  const r=v.getBoundingClientRect(),s=Math.max(r.width/vw,r.height/vh),ox=(r.width-vw*s)/2,oy=(r.height-vh*s)/2;
+  const vx=(e.clientX-r.left-ox)/s,vy=(e.clientY-r.top-oy)/s,R=Math.max(3,Math.round(Math.min(vw,vh)/150));
+  const c=document.createElement('canvas');c.width=c.height=R*2;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(v,vx-R,vy-R,R*2,R*2,0,0,R*2,R*2);const d=x.getImageData(0,0,R*2,R*2).data;let t=[0,0,0],n=0;
+  for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;t[0]+=d[i];t[1]+=d[i+1];t[2]+=d[i+2];n++}
+  if(!n)return;camCol=t.map(q=>Math.round(q/n));
+  $('camSw').style.background=hex(camCol);$('camHex').textContent=hex(camCol).toUpperCase();$('camUse').disabled=false;
+  $('camMk').hidden=false;$('camMk').style.left=(e.clientX-r.left)+'px';$('camMk').style.top=(e.clientY-r.top)+'px';
+});
 $('goManual').onclick=()=>{step(2);$('autoSt').hidden=true};
 // ---- メーカーから選ぶ ----
 $('goPick').onclick=async()=>{step('pick');$('pkSt').textContent='色カタログを読み込み中…';const c=await loadCat();if(!c)return;
