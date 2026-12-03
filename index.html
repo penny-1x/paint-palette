@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.12
+  バージョン: v0.13
   改変履歴:
+    v0.13 (2026-12-03) 色カタログにQUICK IDEA（Raystudio）全60色（色番号・色名）を追加。色の値がない色は、取り込み時に色を空けて写真・カラーチャートでの設定を促す。品番の先頭の0を省略しても検索・照合できるように変更
     v0.12 (2026-12-03) 文字認識をTesseractからPP-OCRv4（PaddleOCR、写真の中の文字向け）に変更。初回のみモデル等を約30MBダウンロード
     v0.11 (2026-12-03) 文字認識を英数字に特化：英語の辞書のみ使用、通常と明暗反転の2回読み取りで結果を統合、確からしさ60%以上の英数字の単語だけを候補に表示。ブランド名の自動判別にQUICK IDEA、KIMERA、Monumentなどを追加（多少の誤読も許容）
     v0.10 (2026-12-03) 登録を2画面に分割。写真画面の「色を登録」で自動認識（文字認識→メーカー・ブランド推定→カタログ照合）を開始し、入力画面に結果を自動入力
@@ -78,7 +79,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.12</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.13</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -483,7 +484,7 @@ function loadCat(){if(CAT||catLoading)return catLoading;
   catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x])=>({m,s,c,n,x,k:nz(c),kn:n.toLowerCase()}));return CAT})
     .catch(()=>{catLoading=null;$('catSt').textContent='色カタログを読み込めませんでした。通信を確認してください。';return null});return catLoading}
 // 品番の表記ゆれ（Mr.カラーの「C3」→「3」など）を吸収
-const codeKeys=it=>{const k=it.k;return it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(k)?[k,'C'+k]:[k]};
+const codeKeys=it=>{const k=it.k,ks=[k];if(it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(k))ks.push('C'+k);if(/^0+\d/.test(k))ks.push(k.replace(/^0+/,''));return ks};
 const dispCode=it=>it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(it.c)?'C'+it.c:it.c;
 function catSearch(q){const mk=getMaker(),Q=nz(q),ql=q.trim().toLowerCase();if(!CAT||!ql)return[];
   const pool=CAT.filter(it=>!mk||it.m===mk),exact=[],pre=[],name=[];
@@ -492,14 +493,14 @@ function catSearch(q){const mk=getMaker(),Q=nz(q),ql=q.trim().toLowerCase();if(!
 function renderCat(){const q=$('catQ').value,mk=getMaker();
   if(!CAT){$('catSt').textContent='色カタログを読み込み中…';loadCat().then(c=>c&&renderCat());return}
   const res=catSearch(q),n=mk?CAT.filter(it=>it.m===mk).length:CAT.length;
-  $('catSt').textContent=!q.trim()?(mk?`${mk}：${n}色を収録。品番か色名を入力してください。`:(n+'色を収録（メーカー・ブランドを選ぶと絞り込めます）')):(res.length?`${res.length}件`+(res.length>=40?'（上位40件）':'')+'。タップすると色を取り込みます。':'見つかりませんでした。'+(mk&&!CAT.some(it=>it.m===mk)?'このメーカー・ブランドはカタログに未収録です。':''));
-  $('catRes').innerHTML=res.map((it,i)=>`<button data-i="${i}"><i style="background:${esc(it.x)}"></i><span><b>${esc(dispCode(it))} ${esc(it.n)}</b><small>${esc(it.m)}／${esc(it.s)}</small></span></button>`).join('');
+  $('catSt').textContent=!q.trim()?(mk?`${mk}：${n}色を収録${CAT.some(it=>it.m===mk&&!it.x)?'（色の値は未収録）':''}。品番か色名を入力してください。`:(n+'色を収録（メーカー・ブランドを選ぶと絞り込めます）')):(res.length?`${res.length}件`+(res.length>=40?'（上位40件）':'')+'。タップすると色を取り込みます。':'見つかりませんでした。'+(mk&&!CAT.some(it=>it.m===mk)?'このメーカー・ブランドはカタログに未収録です。':''));
+  $('catRes').innerHTML=res.map((it,i)=>`<button data-i="${i}"><i style="background:${it.x?esc(it.x):'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)'}"></i><span><b>${esc(dispCode(it))} ${esc(it.n)}</b><small>${esc(it.m)}／${esc(it.s)}${it.x?'':'（色データなし）'}</small></span></button>`).join('');
   $('catRes').querySelectorAll('button').forEach(b=>b.onclick=()=>applyCat(res[+b.dataset.i]))}
-function applyCat(it,auto){catItem=it;catVal=fromHex(it.x);setColor(catVal);
+function applyCat(it,auto){catItem=it;catVal=it.x?fromHex(it.x):null;if(catVal)setColor(catVal);else updCmp();
   if(!getMaker())setMaker(it.m,true);
   if(!$('fCode').value.trim()||auto)$('fCode').value=dispCode(it);
   if(!$('fName').value.trim()&&it.n)$('fName').value=it.n;
-  $('catRes').innerHTML='';$('catQ').value='';$('catSt').textContent=`取り込みました：${dispCode(it)} ${it.n}（${it.m}）`;
+  $('catRes').innerHTML='';$('catQ').value='';$('catSt').textContent=`取り込みました：${dispCode(it)} ${it.n}（${it.m}）`+(it.x?'':'。この色は色データがないため、写真をタップするかカラーチャートで色を設定してください');
   if(auto)toast(`カタログから色を取り込みました：${dispCode(it)}`)}
 $('catQ').oninput=renderCat;$('catQ').onfocus=()=>{loadCat();renderCat()};
 radios('maker').forEach(r=>r.addEventListener('change',()=>$('catQ').value&&renderCat()));$('makerSel').addEventListener('change',()=>$('catQ').value&&renderCat());
@@ -516,7 +517,7 @@ $('skipPhoto').onclick=()=>{step(2);$('autoSt').hidden=true};
 $('goReg').onclick=async()=>{
   step(2);const A=$('autoSt');A.hidden=false;A.textContent='自動認識中…（文字の読み取り → メーカー・ブランドの推定 → 色カタログとの照合）';
   await Promise.all([runOcr(),loadCat()]);
-  const mk=getMaker(),code=$('fCode').value.trim(),src=catItem?'色カタログ':photoVal?'写真':'';
+  const mk=getMaker(),code=$('fCode').value.trim(),src=catVal?'色カタログ':photoVal?'写真':'';
   const got=[mk&&'メーカー・ブランド：'+mk,code&&'品番：'+code,src&&'色：'+src+'から取得'].filter(Boolean);
   A.textContent=got.length?'自動入力しました（'+got.join('／')+'）。内容を確認してください。':'自動で判別できませんでした。下の候補の文字や色カタログから入力してください。';
   if(!src)A.textContent+=' 色は「色カタログから探す」か、写真に戻って塗料の色をタップして取得してください。';
