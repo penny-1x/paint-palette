@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.13
+  バージョン: v0.14
   改変履歴:
+    v0.14 (2026-12-03) 色カタログにタミヤ エナメル81色を追加（色の値は同じ品番のアクリルから流用）。カタログの光沢情報を自動選択。ITEM番号でも検索可能に
     v0.13 (2026-12-03) 色カタログにQUICK IDEA（Raystudio）全60色（色番号・色名）を追加。色の値がない色は、取り込み時に色を空けて写真・カラーチャートでの設定を促す。品番の先頭の0を省略しても検索・照合できるように変更
     v0.12 (2026-12-03) 文字認識をTesseractからPP-OCRv4（PaddleOCR、写真の中の文字向け）に変更。初回のみモデル等を約30MBダウンロード
     v0.11 (2026-12-03) 文字認識を英数字に特化：英語の辞書のみ使用、通常と明暗反転の2回読み取りで結果を統合、確からしさ60%以上の英数字の単語だけを候補に表示。ブランド名の自動判別にQUICK IDEA、KIMERA、Monumentなどを追加（多少の誤読も許容）
@@ -79,7 +80,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.13</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.14</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -481,7 +482,7 @@ function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');
 let CAT=null,catLoading=null;
 const nz=s=>String(s||'').toUpperCase().replace(/[\s\-‐－ー._]/g,'');
 function loadCat(){if(CAT||catLoading)return catLoading;
-  catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x])=>({m,s,c,n,x,k:nz(c),kn:n.toLowerCase()}));return CAT})
+  catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x,f])=>({m,s,c,n,x,f:f||'',k:nz(c),kn:(n+' '+s).toLowerCase()}));return CAT})
     .catch(()=>{catLoading=null;$('catSt').textContent='色カタログを読み込めませんでした。通信を確認してください。';return null});return catLoading}
 // 品番の表記ゆれ（Mr.カラーの「C3」→「3」など）を吸収
 const codeKeys=it=>{const k=it.k,ks=[k];if(it.m==='Mr.カラー（GSIクレオス）'&&/^\d/.test(k))ks.push('C'+k);if(/^0+\d/.test(k))ks.push(k.replace(/^0+/,''));return ks};
@@ -498,6 +499,7 @@ function renderCat(){const q=$('catQ').value,mk=getMaker();
   $('catRes').querySelectorAll('button').forEach(b=>b.onclick=()=>applyCat(res[+b.dataset.i]))}
 function applyCat(it,auto){catItem=it;catVal=it.x?fromHex(it.x):null;if(catVal)setColor(catVal);else updCmp();
   if(!getMaker())setMaker(it.m,true);
+  if(it.f&&!getFinish())setFinish(it.f);
   if(!$('fCode').value.trim()||auto)$('fCode').value=dispCode(it);
   if(!$('fName').value.trim()&&it.n)$('fName').value=it.n;
   $('catRes').innerHTML='';$('catQ').value='';$('catSt').textContent=`取り込みました：${dispCode(it)} ${it.n}（${it.m}）`+(it.x?'':'。この色は色データがないため、写真をタップするかカラーチャートで色を設定してください');
