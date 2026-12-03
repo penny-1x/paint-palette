@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.11
+  バージョン: v0.12
   改変履歴:
+    v0.12 (2026-12-03) 文字認識をTesseractからPP-OCRv4（PaddleOCR、写真の中の文字向け）に変更。初回のみモデル等を約30MBダウンロード
     v0.11 (2026-12-03) 文字認識を英数字に特化：英語の辞書のみ使用、通常と明暗反転の2回読み取りで結果を統合、確からしさ60%以上の英数字の単語だけを候補に表示。ブランド名の自動判別にQUICK IDEA、KIMERA、Monumentなどを追加（多少の誤読も許容）
     v0.10 (2026-12-03) 登録を2画面に分割。写真画面の「色を登録」で自動認識（文字認識→メーカー・ブランド推定→カタログ照合）を開始し、入力画面に結果を自動入力
     v0.09 (2026-12-03) 色カタログ（公開データの近似値、約5,800色）を追加：品番・色名で検索して色を取り込み、文字認識の品番から自動取り込み。カラーチャートでの微調整、カタログ／写真／調整後の見比べを追加
@@ -77,7 +78,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.11</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.12</small></h1></header>
 
 <section id="v-pal" class="on">
   <div class="row" style="margin-bottom:10px">
@@ -92,6 +93,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     </div>
     <p class="st">データはこのiPhoneのブラウザ内に保存されます。定期的に書き出してください。</p>
     <p class="st">色カタログ：<a href="https://github.com/Arcturus5404/miniature-paints">miniature-paints</a>（MIT License, © 2022 Rick Fleuren）のデータを使用。値は非公式の近似値です。</p>
+    <p class="st">文字認識：<a href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a> PP-OCRv4（Apache License 2.0）、<a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web</a>（MIT License）を使用。</p>
   </div>
 </section>
 
@@ -154,8 +156,6 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   <div class="card">
     <h2>3. 名称</h2>
     <div class="row"><button id="ocr" disabled>文字をもう一度読み取る</button><button id="ocrClr" hidden>範囲を解除</button></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input id="ocrBin" type="checkbox" checked style="width:auto">白黒にしてから読み取る（おすすめ）</label>
-    <div id="ocrPrevW" hidden><p class="st" style="margin-bottom:2px">文字認識に渡した画像：</p><img id="ocrPrev" alt="" style="max-width:100%;max-height:140px;border:1px solid var(--line);border-radius:6px;background:#fff"></div>
     <p class="st" id="ocrSt">入力欄を選んでから、読み取った文字をタップすると入力されます。</p>
     <div class="chips" id="ocrChips"></div>
     <label for="fName">色名（必須）</label><input id="fName" data-f>
@@ -189,7 +189,8 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.js" defer></script>
+<script src="ppocr.js" defer></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -409,42 +410,27 @@ function prep(c,bin,flip){
   return{c:f,P,dark:dark/n};
 }
 async function runOcr(){
-  if(!window.Tesseract){toast('文字認識を読み込み中です。通信を確認してください');return}
+  if(!window.PPOCR){toast('文字認識を読み込み中です。通信を確認してください');return}
   const T=ocrTarget();if(T.w<8||T.h<8){toast('範囲が小さすぎます');return}
   $('ocr').disabled=true;ocrBusy=T;ocrBoxes=[];ocrSel=-1;render();
-  $('ocrSt').textContent='読み取り中…（初回は辞書の取得に時間がかかります）';
+  $('ocrSt').textContent=PPOCR.det?'読み取り中…':'文字認識の準備中…（初回のみ約30MBをダウンロードします）';
   try{
-    // 英数字（ブランド名・品番）に特化：英語の辞書だけを使う
-    if(!worker)worker=await Tesseract.createWorker(['eng']);
-    const {c,k}=cropFull(T),c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;c2.getContext('2d').drawImage(c,0,0);
-    const bin=$('ocrBin').checked,A=prep(c,bin,false);
-    $('ocrPrev').src=A.c.toDataURL('image/png');$('ocrPrevW').hidden=false;
-    const psm=T.w/T.h>=3.5?'7':'11';
-    await worker.setParameters({tessedit_pageseg_mode:psm});
-    // 通常の画像と、明暗を反転した画像（白抜き文字用）の両方を読み、確からしい英数字だけを集める
-    const passes=[A];if(bin)passes.push(prep(c2,bin,true));
-    const cw=t=>t.replace(/[^A-Za-z0-9.\-\/#]/g,'').replace(/^[.\-\/]+|[.\-\/]+$/g,'');
-    const box=(b,P)=>({x:T.x+(b.x0-P)/k,y:T.y+(b.y0-P)/k,w:(b.x1-b.x0)/k,h:(b.y1-b.y0)/k});
-    const ov=(a,b)=>{const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),hh=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);return w>0&&hh>0?w*hh/Math.min(a.w*a.h,b.w*b.h):0};
-    let words=[];const phrases=[];
-    for(let i=0;i<passes.length;i++){
-      if(i)$('ocrSt').textContent='読み取り中…（白抜き文字を確認しています）';
-      const {data}=await worker.recognize(passes[i].c),P=passes[i].P;
-      for(const l of data.lines||[]){
-        const ws=(l.words||[]).filter(w=>w.confidence>=60).map(w=>({text:cw(w.text),conf:w.confidence,...box(w.bbox,P)})).filter(w=>w.text.length>=2);
-        for(const w of ws){const o=words.findIndex(m=>ov(m,w)>.5);if(o<0)words.push(w);else if(w.conf>words[o].conf)words[o]=w}
-        if(ws.length>1)phrases.push(ws.map(w=>w.text).join(' '));
-      }
-    }
-    words.sort((a,b)=>(Math.abs(a.y-b.y)<Math.min(a.h,b.h)/2?a.x-b.x:a.y-b.y));
-    ocrBoxes=words;
-    const items=[...new Set(phrases)].filter(t=>!words.some(w=>w.text===t)).map(t=>({t,b:-1})).concat(words.map((w,i)=>({t:w.text,b:i})));
+    await PPOCR.load();
+    // 範囲を元の解像度で切り出して読む（PP-OCRv4：写真の中の文字向け）
+    const {c,k}=cropFull(T);
+    const res=await PPOCR.read(c,(i,n)=>{$('ocrSt').textContent=`読み取り中…（${i}/${n}）`});
+    // 英数字に特化：英数字と . - / # 以外は区切りとして扱う
+    const cw=t=>t.replace(/[^A-Za-z0-9.\-\/#]+/g,' ').replace(/\s+/g,' ').trim().replace(/^[.\-\/]+|[.\-\/]+$/g,'');
+    const lines=res.filter(r=>r.score>=.5).map(r=>({text:cw(r.text),raw:r.text,conf:r.score,x:T.x+r.x/k,y:T.y+r.y/k,w:r.w/k,h:r.h/k})).filter(l=>/[A-Za-z0-9]{2,}|[A-Za-z0-9][.\-\/#][A-Za-z0-9]/.test(l.text));
+    lines.sort((a,b)=>(Math.abs(a.y-b.y)<Math.min(a.h,b.h)/2?a.x-b.x:a.y-b.y));
+    ocrBoxes=lines;
+    const items=[];lines.forEach((l,i)=>{items.push({t:l.text,b:i});l.text.split(' ').filter(w=>w.length>=2&&w!==l.text).forEach(w=>items.push({t:w,b:i}))});
     $('ocrChips').innerHTML=items.slice(0,60).map((p,i)=>`<button data-i="${i}">${esc(p.t)}</button>`).join('');
     $('ocrChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];ocrSel=it.b;render();lastField.value=lastField.value?lastField.value+' '+it.t:it.t;lastField.focus()});
-    $('ocrSt').textContent=words.length?`${words.length}語を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'英数字が見つかりませんでした。範囲をラベルの文字に合わせる、回転で文字を水平にする、などを試してください。';
-    const raw=[...new Set(phrases)].concat(words.map(w=>w.text)).join('\n');
-    $('ocrChips').dataset.raw=raw;guessMaker(raw);autoCat(words.map(w=>w.text));
-  }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+err.message}
+    $('ocrSt').textContent=lines.length?`${lines.length}か所の英数字を認識しました（写真の水色の枠）。入力欄を選んでから文字をタップしてください。`:'英数字が見つかりませんでした。範囲をラベルに合わせる、回転で文字を水平にする、などを試してください。';
+    const raw=lines.map(l=>l.text).join('\n')+'\n'+res.map(r=>r.text).join('\n');
+    $('ocrChips').dataset.raw=raw;guessMaker(raw);autoCat(items.map(i=>i.t));
+  }catch(err){$('ocrSt').textContent='読み取りに失敗しました：'+(err&&err.message||err)}
   ocrBusy=null;render();$('ocr').disabled=false;
 }
 $('ocr').onclick=runOcr;
@@ -554,7 +540,7 @@ $('save').onclick=()=>{
   if(persist()){toast(editId?'更新しました':'保存しました');resetForm();show('pal')}
 };
 function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;ocrBoxes=[];ocrSel=-1;$('ocrTgt').hidden=true;$('ocrClr').hidden=true;for(const k in F)$(F[k]).value='';setMaker('');setType('');setFinish('');catVal=photoVal=catItem=null;$('catQ').value='';$('catRes').innerHTML='';$('catSt').textContent='メーカー・ブランドを選ぶと、そのブランドの色だけを探します。';$('hexTxt').value='';updCmp();$('goReg').disabled=true;$('autoSt').hidden=true;step(1);
-  $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;$('ocrPrevW').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
+  $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影'}
 $('clear').onclick=resetForm;
 function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;

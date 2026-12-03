@@ -1,11 +1,12 @@
-// 調色パレット Service Worker  v0.09
+// 調色パレット Service Worker  v0.12
 // 改変履歴:
+//   v0.12 文字認識モデル（models/）はキャッシュ優先にして、毎回の再ダウンロードを防止
 //   v0.09 色カタログ(paints.json)をオフライン用に保存
 //   v0.04 キャッシュ名更新のみ
 //   v0.03 キャッシュ名更新のみ
 //   v0.02 アプリ本体はネットワーク優先に変更（更新がすぐ反映されるように）。通信できない時はキャッシュで起動
 //   v0.01 初版（画面一式をキャッシュしてオフライン起動に対応）
-const C = 'paint-v0.09';
+const C = 'paint-v0.12';
 const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './paints.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -16,7 +17,8 @@ const put = (req, res) => { const cp = res.clone(); caches.open(C).then(c => c.p
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  if (new URL(req.url).origin === location.origin) {
+  const u = new URL(req.url);
+  if (u.origin === location.origin && !u.pathname.includes('/models/')) {
     // アプリ本体：ネットワーク優先
     e.respondWith(fetch(req).then(res => { if (res.ok) put(req, res); return res; })
       .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html'))));
