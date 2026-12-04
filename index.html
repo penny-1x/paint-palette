@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.43
+  バージョン: v0.44
   改変履歴:
+    v0.44 (2026-12-04) 部位の編集：部位名は表示のみとし、ペンのアイコンで編集モード（候補ボタンを表示、OKで確定）。「この部位の色」の表示を小さく。色の一覧のメーカー名を小さく通常の太さに
     v0.43 (2026-12-04) 部位に色を追加する画面：検索欄は虫眼鏡アイコンを押したときだけ表示。色の一覧をメーカーごとの開閉式リストにまとめ、先頭に「調色済みカラー」（今後の調色機能で作った色）を用意
     v0.42 (2026-12-04) 使い方の説明文は右上の「？」を押したときだけ表示。プロジェクト写真の拡大率・表示位置をプロジェクトごとに記憶し、画面移動や再起動後も同じ状態で表示。ピン操作の説明を現在の操作に合わせて修正
     v0.41 (2026-12-04) トップ画面（プロジェクト・色の登録・調色）を追加。プロジェクトは直前に見ていたものを開く。プロジェクトごとに保存（写真・ピン位置・部位の色）し、別のプロジェクトや画面に移るときに保存確認を表示
@@ -119,7 +120,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.43</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.44</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -308,6 +309,9 @@ let PLopen=new Set(),PLsearch=false;// 色を追加する画面：開いてい�
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const ctitle=d=>[d.code,d.name,d.maker].filter(Boolean).join('　');
+// 番号・色名は太字、メーカー名は小さく通常の太さ
+const ctHTML=d=>`<b style="display:inline">${esc([d.code,d.name].filter(Boolean).join('　'))}</b>${d.maker?`<span style="font-size:12px;font-weight:400;color:var(--sub)">　${esc(d.maker)}</span>`:''}`;
+const PEN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
 
 // ---- 色変換 ----
@@ -853,21 +857,24 @@ function renderPJ(){
 function partEdit(P,T,el){
   // 部位の編集（画面下部のパネル）
   el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><b>部位の編集</b><button id="ptBack" style="min-height:36px">閉じる</button></div>
-  <div><label for="ptName">部位名</label><input id="ptName" value="${esc(T.name)}" placeholder="部位名を入力">
-    ${presetHTML('ptPre2')}
+  <div><label for="ptName">部位名</label>${(!T.name||PV.nameEd===T.id)?`<div class="row"><input id="ptName" value="${esc(T.name)}" placeholder="部位名を入力" style="flex:1"><button class="pri" id="ptNameOk">OK</button></div>
+    ${presetHTML('ptPre2')}`:`<div class="row" style="align-items:center;min-height:44px"><b style="flex:1;font-size:17px">${esc(T.name)}</b><button id="ptNameEd" aria-label="部位名を編集" title="部位名を編集" style="width:40px;height:40px;min-height:40px;padding:0">${PEN}</button></div>`}
     <label>この部位の色（${T.items.length}色）</label>
     </div>`+
-  (T.items.length?`<div class="list">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:10px">
-    <div style="display:flex;gap:10px;align-items:center" data-o="${i}">${sw(d&&d.hex,44)}<div style="flex:1"><b>${esc(d?ctitle(d):'')}</b>${it.label?`<small style="display:block;color:var(--sub)">用途：${esc(it.label)}</small>`:''}</div><span>${PV.open===i?'▲':'▼'}</span></div>
+  (T.items.length?`<div class="list" style="gap:4px">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:6px 10px">
+    <div style="display:flex;gap:8px;align-items:center;font-size:13px" data-o="${i}">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d):''}${it.label?`<small style="display:block;color:var(--sub);font-size:11px">用途：${esc(it.label)}</small>`:''}</div><span style="font-size:11px">${PV.open===i?'▲':'▼'}</span></div>
     ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex?d.hex.toUpperCase():'未設定')}<br>RGB ${esc(d.rgb?d.rgb.join(', '):'未設定')}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
 `<button class="pri" id="ptPick" style="width:100%;margin-top:12px">色を追加</button>
   <div id="ptPicker" hidden class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center"><b>色を選ぶ</b><button id="ptSrch" aria-label="検索" title="検索" style="width:40px;height:40px;min-height:40px;padding:0">${SEARCH}</button></div><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索" hidden style="margin-top:8px"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
-  $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
+  $('ptBack').onclick=()=>{PV.t=null;PV.nameEd=null;renderPJ()};
   const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin)pin.innerHTML=sw((pal((T.items[0]||{}).pid)||{}).hex,18)+esc(T.name)};
-  $('ptName').addEventListener('input',e=>nameLive(e.target.value));presetBind($('ptName'),$('ptPre2'),nameLive);
+  if($('ptName')){presetBind($('ptName'),$('ptPre2'));
+    const ok=()=>{const v=$('ptName').value.trim();if(!v){toast('部位名を入力してください');return}nameLive(v);PV.nameEd=null;renderPJ();toast('部位名を変更しました')};
+    $('ptNameOk').onclick=ok;$('ptName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}})}
+  if($('ptNameEd'))$('ptNameEd').onclick=()=>{PV.nameEd=T.id;renderPJ();const i=$('ptName');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}};
   const drawPL=()=>{const q=PLsearch?$('ptQ').value.trim().toLowerCase():'',rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
     const order=[...MAJOR,...OTHERS],g={[MIXED]:[]};rows.forEach(d=>{const k=d.mixed?MIXED:(d.maker||'メーカー未設定');(g[k]=g[k]||[]).push(d)});
     const keys=Object.keys(g).filter(k=>k!==MIXED).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
@@ -875,7 +882,7 @@ function partEdit(P,T,el){
     if(!rows.length&&q){$('ptPL').innerHTML='<div class="empty">該当する色がありません</div>';return}
     $('ptPL').innerHTML=keys.map(k=>{const op=!!q||PLopen.has(k),L=g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true}));
       return `<button class="mkHead" data-pg="${esc(k)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:700"><span>${esc(k)}（${L.length}）</span><span>${op?'▲':'▼'}</span></button>`+
-      (op?(L.length?L.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1"><b>${esc(ctitle(d))}</b></div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):`<div class="empty" style="padding:8px 0">${k===MIXED?'調色した色はまだありません（調色機能で作成予定）':'色がありません'}</div>`):'')}).join('');
+      (op?(L.length?L.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1">${ctHTML(d)}</div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):`<div class="empty" style="padding:8px 0">${k===MIXED?'調色した色はまだありません（調色機能で作成予定）':'色がありません'}</div>`):'')}).join('');
     $('ptPL').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(q)return;const k=b.dataset.pg;PLopen.has(k)?PLopen.delete(k):PLopen.add(k);drawPL()});
     $('ptPL').querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{T.items.push({id:uid(),pid:x.dataset.add,label:''});pSave();toast('追加しました');const keep=$('ptQ').value,st=$('ptPL').scrollTop;renderPJ();$('ptPicker').hidden=false;$('ptQ').value=keep;$('ptQ').hidden=!PLsearch;drawPL2();$('ptPL').scrollTop=st})};
   const drawPL2=()=>{drawPL()};
