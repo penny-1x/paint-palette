@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.47
+  バージョン: v0.48
   改変履歴:
+    v0.48 (2026-12-05) 調色：「写真から選ぶ」の写真もカメラと同様に写真だけを拡大（画面全体は拡大しない。印の円は大きさが変わらない。＋－全体ボタン付き）
     v0.47 (2026-12-04) カメラ：画面全体の拡大を止め、映像だけを2本指で拡大（印の円と下のボタンは大きさ・位置が変わらない）。調色：塗料は「同じメーカー」が初期値。メーカーを選ぶ方式に変更し、種類（水性・ラッカー等）の選択を廃止。「異なるメーカーの調色を許可する」で組み合わせるメーカーを選択
     v0.46 (2026-12-04) 調色機能（段階3）を追加：目標の色（カメラ・写真・色指定）に近づく塗料の組み合わせ（1〜3色）と比率を提案。同じ種類の塗料どうしで計算。結果は「調色済みカラー」としてパレットに保存でき、部位の色に表示するとレシピも表示
     v0.45 (2026-12-04) パレット一覧の色表示を小さく（色アイコン半分・文字小さく・メーカー名は小さく通常の太さ）
@@ -123,7 +124,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.47</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.48</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -144,7 +145,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">写真から選ぶ<input id="mxImgIn" type="file" accept="image/*" hidden></label>
       <label class="btn" style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:15px">色を指定<input id="mxPick" type="color" value="#808080" style="width:28px;height:28px;padding:0;border:0;background:none"></label>
     </div>
-    <div id="mxPhotoW" hidden style="margin-top:10px"><canvas id="mxCv" style="width:100%;display:block;border-radius:8px;touch-action:manipulation"></canvas><p class="st">写真の目標の色の場所をタップしてください（周りの色を平均して取ります）。</p></div>
+    <div id="mxPhotoW" hidden style="margin-top:10px"><div id="mxBox" style="position:relative;overflow:hidden;border-radius:8px;touch-action:none;background:#000"><canvas id="mxCv" style="width:100%;display:block;transform-origin:0 0"></canvas><div id="mxMk" hidden style="position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none"></div><div class="zoom"><button id="mzOut" aria-label="縮小">－</button><button id="mzIn" aria-label="拡大">＋</button><button id="mzFit">全体</button></div></div><p class="st">写真の目標の色の場所をタップしてください（周りの色を平均して取ります）。2本指で写真だけを拡大できます。</p></div>
   </div>
   <div class="card">
     <h2>② 使う塗料</h2>
@@ -1013,10 +1014,29 @@ function mxSet(rgb,src){MX.t=rgb;const h=hex(rgb);$('mxChip').style.background=h
 ['mxMk','mxEst','mxMulti'].forEach(id=>$(id).onchange=mxCount);
 $('mxCam').onclick=()=>camOpen(c=>mxSet(c,'カメラから取得'));
 $('mxPick').oninput=e=>mxSet(fromHex(e.target.value),'色を指定');
-$('mxImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=$('mxCv');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);MX.img=c.getContext('2d').getImageData(0,0,c.width,c.height);$('mxPhotoW').hidden=false;toast('目標の色の場所をタップしてください')}catch(err){toast('写真を読み込めませんでした')}e.target.value=''};
-$('mxCv').onclick=e=>{if(!MX.img)return;const c=$('mxCv'),r=c.getBoundingClientRect(),x=Math.round((e.clientX-r.left)/r.width*c.width),y=Math.round((e.clientY-r.top)/r.height*c.height),rad=Math.max(2,Math.round(c.width/200));
+$('mxImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=$('mxCv');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);MX.img=c.getContext('2d').getImageData(0,0,c.width,c.height);$('mxPhotoW').hidden=false;mzReset();toast('目標の色の場所をタップしてください')}catch(err){toast('写真を読み込めませんでした')}e.target.value=''};
+// 写真だけを拡大（画面全体は拡大しない）。印の円は大きさが変わらない
+const MZ={z:1,tx:0,ty:0,pick:null};
+function mzApply(){const B=$('mxBox'),W=B.clientWidth,H=B.clientHeight;MZ.z=Math.min(8,Math.max(1,MZ.z));MZ.tx=Math.min(0,Math.max(W-W*MZ.z,MZ.tx));MZ.ty=Math.min(0,Math.max(H-H*MZ.z,MZ.ty));
+  $('mxCv').style.transform=`translate(${MZ.tx}px,${MZ.ty}px) scale(${MZ.z})`;
+  if(MZ.pick){$('mxMk').hidden=false;$('mxMk').style.left=(MZ.tx+MZ.pick.x*MZ.z)+'px';$('mxMk').style.top=(MZ.ty+MZ.pick.y*MZ.z)+'px'}else $('mxMk').hidden=true}
+function mzAt(f,cx,cy){const r=$('mxBox').getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-MZ.tx)/MZ.z,iy=(py-MZ.ty)/MZ.z;MZ.z=Math.min(8,Math.max(1,MZ.z*f));MZ.tx=px-ix*MZ.z;MZ.ty=py-iy*MZ.z;mzApply()}
+function mzReset(){MZ.z=1;MZ.tx=MZ.ty=0;MZ.pick=null;mzApply()}
+const mzMid=()=>{const r=$('mxBox').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+$('mzIn').onclick=()=>mzAt(1.5,...mzMid());$('mzOut').onclick=()=>mzAt(1/1.5,...mzMid());$('mzFit').onclick=()=>{MZ.z=1;MZ.tx=MZ.ty=0;mzApply()};
+['gesturestart','gesturechange','gestureend'].forEach(ev=>$('mxBox').addEventListener(ev,e=>e.preventDefault()));
+$('mxBox').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+function mxPickAt(cx,cy){if(!MX.img)return;const c=$('mxCv'),r=c.getBoundingClientRect(),x=Math.round((cx-r.left)/r.width*c.width),y=Math.round((cy-r.top)/r.height*c.height),rad=Math.max(1,Math.round(c.width/200/MZ.z));
   let t=[0,0,0],n=0;for(let j=y-rad;j<=y+rad;j++)for(let i=x-rad;i<=x+rad;i++){if(i<0||j<0||i>=c.width||j>=c.height)continue;const o=(j*c.width+i)*4;t[0]+=MX.img.data[o];t[1]+=MX.img.data[o+1];t[2]+=MX.img.data[o+2];n++}
-  if(!n)return;const rgb=t.map(v=>Math.round(v/n));const g=c.getContext('2d');g.putImageData(MX.img,0,0);g.lineWidth=Math.max(3,c.width/150);g.strokeStyle='#fff';g.beginPath();g.arc(x,y,rad*3+6,0,7);g.stroke();g.strokeStyle='#000';g.lineWidth/=2;g.stroke();mxSet(rgb,'写真から取得')};
+  if(!n)return;const b=$('mxBox').getBoundingClientRect();MZ.pick={x:(cx-b.left-MZ.tx)/MZ.z,y:(cy-b.top-MZ.ty)/MZ.z};mzApply();mxSet(t.map(v=>Math.round(v/n)),'写真から取得')}
+{const pts=new Map();let g=null,moved=false;const B=$('mxBox');
+  B.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===1)moved=false;
+    if(pts.size===2){const[a,b]=[...pts.values()];g={t:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),z:MZ.z};moved=true}else g={t:'pan',x:e.clientX,y:e.clientY,tx:MZ.tx,ty:MZ.ty}});
+  B.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(g.t==='pinch'&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);mzAt(g.z*d/g.d/MZ.z,(a.x+b.x)/2,(a.y+b.y)/2)}
+    else if(g.t==='pan'){const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)>8)moved=true;if(moved&&MZ.z>1){MZ.tx=g.tx+dx;MZ.ty=g.ty+dy;mzApply()}}});
+  const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!pts.size){if(!moved&&g&&g.t==='pan'&&e.type==='pointerup')mxPickAt(e.clientX,e.clientY);g=null}else if(g&&g.t==='pinch')g={t:'none'}};
+  B.addEventListener('pointerup',up);B.addEventListener('pointercancel',up)}
 $('mxGo').onclick=()=>{const L=mxUsable();if(!MX.t||!L.length)return;const maxN=+document.querySelector('[name=mxN]:checked').value;
   if(MX.w)MX.w.terminate();MX.w=new Worker('mixer.js');$('mxGo').disabled=true;$('mxRes').innerHTML='<div class="card"><p class="st" id="mxPr">計算中…</p></div>';
   MX.w.onmessage=e=>{const m=e.data;if(m.progress!=null&&!m.done){if($('mxPr'))$('mxPr').textContent=`計算中… ${Math.round(m.progress*100)}%`;return}
