@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.34
+  バージョン: v0.35
   改変履歴:
+    v0.35 (2026-12-04) ピン操作を変更：1回タッチでは反応しない。長押しで移動可能→放して位置確定。長押しのまま放すとメニュー（編集・削除・複製）。尖りの向きは移動時のみ決め、保存して拡大縮小では変えない
     v0.34 (2026-12-04) 吹き出しの尖りを、吹き出しの真横から横向きに出す形に変更（既定は左向き、右端では右向き）
     v0.33 (2026-12-04) ピンのドラッグ時に指と先端の位置関係を保つように修正。吹き出しの尖りを既定で左側に。写真の右端に寄ると自動で右側に切り替え。部位の編集を画面遷移なしで画面下部のパネルで行うように変更
     v0.32 (2026-12-04) 部位名の入力欄を候補ボタンの上に移動し、候補はカーソル位置に挿入。写真設定済みなら「写真を入れ替える」（ピンは維持）、「写真を外す」を削除。「追加」で写真の表示中央にピンを追加。写真の空き場所を長押し→「ピンを追加」で空のピンを追加。「写真をタップして〜」ボタンを削除
@@ -83,6 +84,7 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .pin{position:absolute;transform-origin:0 0;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
 .pin::after{content:"";position:absolute;left:-21px;top:50%;transform:translateY(-50%);border:9px solid transparent;border-right:20px solid #fff;border-left:0}
 .pin::before{content:"";position:absolute;left:-15px;top:50%;transform:translateY(-50%);border:6px solid transparent;border-right:14px solid rgba(0,0,0,.75);border-left:0;z-index:1}
+.pin.moving{outline:3px solid #ffd60a;outline-offset:2px}
 .pin.tr::after{left:auto;right:-21px;border-right:0;border-left:20px solid #fff}
 .pin.tr::before{left:auto;right:-15px;border-right:0;border-left:14px solid rgba(0,0,0,.75)}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
@@ -106,7 +108,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.34</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.35</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -706,7 +708,7 @@ function renderPJ(){
      el.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){inp.focus();return}
        const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c}}})}
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgTxt').textContent='写真を入れ替える';
-      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(21px,-50%)">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
+      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin${t.side==='r'?' tr':''}" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(${t.side==='r'?'calc(-100% - 21px)':'21px'},-50%)" data-side="${t.side||''}">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
       <p class="st">ピンをタップすると部位のパレットを開きます。ピンはドラッグで移動、写真の空き場所を長押しするとピンを追加できます。2本指で拡大縮小、1本指で写真を移動できます。</p>`;
       pzSetup(placing,P);
@@ -716,14 +718,20 @@ function renderPJ(){
            const b=document.createElement('button');b.id='pinAddBtn';b.className='pin';b.style.left=pos.x*100+'%';b.style.top=pos.y*100+'%';b.style.transform=`scale(${1/PZ.z}) translate(21px,-50%)`;b.textContent='＋ ピンを追加';
            b.onclick=ev=>{ev.stopPropagation();P.parts.push({id:uid(),name:'',items:[],pos});pSave();toast('ピンを追加しました（タップして部位名を設定）');renderPJ()};$('pjIn').appendChild(b)},550)}});
        F.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8)clr()});F.addEventListener('pointerup',clr);F.addEventListener('pointercancel',clr);F.addEventListener('contextmenu',e=>e.preventDefault())}
-      // ピンのドラッグで位置を変更
-      $('pjFigW').querySelectorAll('[data-pin]').forEach(pin=>{let d=null;
-        pin.addEventListener('pointerdown',e=>{e.stopPropagation();pin.setPointerCapture(e.pointerId);const r=$('pjIn').getBoundingClientRect();d={x:e.clientX,y:e.clientY,mv:false,ox:e.clientX-(r.left+parseFloat(pin.style.left)/100*r.width),oy:e.clientY-(r.top+parseFloat(pin.style.top)/100*r.height)};PZ.moved=false});
-        pin.addEventListener('pointermove',e=>{if(!d)return;if(!d.mv&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>8){d.mv=true;PZ.moved=true}
-          if(d.mv){const r=$('pjIn').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-d.ox-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-d.oy-r.top)/r.height));pin.style.left=x*100+'%';pin.style.top=y*100+'%';d.pos={x,y};pinSides()}});
-        const end=()=>{if(d&&d.mv&&d.pos){const t=P.parts.find(t=>t.id===pin.dataset.pin);if(t){t.pos=d.pos;pSave();toast('位置を変更しました')}}d=null};
-        pin.addEventListener('pointerup',end);pin.addEventListener('pointercancel',end)});
-      $('pjFigW').querySelectorAll('[data-pin]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing||PZ.moved)return;PV.list=false;PV.t=x.dataset.pin;PV.open=null;renderPJ()});
+      // ピン操作：長押しで移動モード→放して確定／動かさずに放すとメニュー。1回タッチは無反応
+      $('pjFigW').querySelectorAll('[data-pin]').forEach(pin=>{let d=null;const T=P.parts.find(t=>t.id===pin.dataset.pin);
+        pin.addEventListener('pointerdown',e=>{if(placing)return;pinMenuClose();const r=$('pjIn').getBoundingClientRect();
+          d={x:e.clientX,y:e.clientY,act:false,mv:false,pid:e.pointerId,ox:e.clientX-(r.left+parseFloat(pin.style.left)/100*r.width),oy:e.clientY-(r.top+parseFloat(pin.style.top)/100*r.height)};
+          d.timer=setTimeout(()=>{if(!d)return;d.act=true;PZ.lock=true;PZ.moved=true;pin.setPointerCapture(d.pid);pin.classList.add('moving');if(navigator.vibrate)navigator.vibrate(15)},500)});
+        pin.addEventListener('pointermove',e=>{if(!d)return;
+          if(!d.act){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>8){clearTimeout(d.timer);d=null}return}
+          if(!d.mv&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>6)d.mv=true;
+          if(d.mv){const r=$('pjIn').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-d.ox-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-d.oy-r.top)/r.height));pin.style.left=x*100+'%';pin.style.top=y*100+'%';d.pos={x,y};pinSides(pin)}});
+        const end=()=>{if(!d)return;clearTimeout(d.timer);const was=d;d=null;PZ.lock=false;pin.classList.remove('moving');if(!was.act)return;
+          if(was.mv&&was.pos&&T){T.pos=was.pos;T.side=pin.classList.contains('tr')?'r':'l';pSave();toast('位置を確定しました')}
+          else if(T)pinMenu(pin,T,P)};
+        pin.addEventListener('pointerup',end);pin.addEventListener('pointercancel',end);
+        pin.addEventListener('contextmenu',e=>e.preventDefault())});
       $('pjFig').onclick=e=>{if(!placing||PZ.moved||e.target.closest('.zoom'))return;const r=$('pjIn').getBoundingClientRect(),pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};if(pos.x<0||pos.x>1||pos.y<0||pos.y>1)return;
         if(placing.t){const t=P.parts.find(t=>t.id===placing.t);if(t)t.pos=pos}else P.parts.push({id:uid(),name:placing.name,items:[],pos});
         PV.place=null;pSave();renderPJ();toast('位置を設定しました')}});
@@ -773,9 +781,21 @@ function partEdit(P,T,el){
 }
 
 // ---- 吹き出しの尖りの左右（既定は左。右端に寄ると右） ----
-function pinSides(){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=F.clientWidth,H=F.clientHeight;
-  I.querySelectorAll('.pin').forEach(b=>{const x=parseFloat(b.style.left)/100*W*PZ.z+PZ.tx,w=b.offsetWidth,tr=x+21+w>W-4&&x-21-w>=0;
+function pinSides(only){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=F.clientWidth;
+  I.querySelectorAll('.pin').forEach(b=>{let tr;
+    if(only===b||(!only&&!b.dataset.side)){const x=parseFloat(b.style.left)/100*W*PZ.z+PZ.tx,w=b.offsetWidth;tr=x+21+w>W-4&&x-21-w>=0;
+      if(!only&&b.dataset.pin){const t=(PJ.find(p=>p.id===PV.p)||{parts:[]}).parts.find(t=>t.id===b.dataset.pin);if(t){t.side=tr?'r':'l';b.dataset.side=t.side;pSave()}}}
+    else tr=b.classList.contains('tr');
     b.classList.toggle('tr',tr);b.style.transform=`scale(${1/PZ.z}) translate(${tr?'calc(-100% - 21px)':'21px'},-50%)`})}
+function pinMenuClose(){const m=$('pinMenu');if(m)m.remove()}
+function pinMenu(pin,T,P){pinMenuClose();const F=$('pjFig'),fr=F.getBoundingClientRect(),pr=pin.getBoundingClientRect(),m=document.createElement('div');m.id='pinMenu';
+  m.style.cssText=`position:absolute;z-index:5;display:flex;gap:6px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.3);left:${Math.max(4,Math.min(fr.width-210,pr.left-fr.left))}px;top:${Math.max(4,Math.min(fr.height-52,pr.bottom-fr.top+6))}px`;
+  m.innerHTML='<button data-m="e" style="min-height:40px">編集</button><button data-m="d" style="min-height:40px">削除</button><button data-m="c" style="min-height:40px">複製</button>';
+  m.addEventListener('pointerdown',e=>e.stopPropagation());
+  m.querySelector('[data-m=e]').onclick=()=>{pinMenuClose();PV.list=false;PV.t=T.id;PV.open=null;renderPJ()};
+  m.querySelector('[data-m=d]').onclick=e=>confirm2(e.target,'',()=>{P.parts=P.parts.filter(t=>t!==T);pSave();pinMenuClose();renderPJ();toast('削除しました')});
+  m.querySelector('[data-m=c]').onclick=()=>{const c=JSON.parse(JSON.stringify(T));c.id=uid();c.items.forEach(it=>it.id=uid());c.name=T.name?T.name+'（コピー）':'';if(c.pos)c.pos={x:Math.min(1,c.pos.x+.04),y:Math.min(1,c.pos.y+.06)};delete c.side;P.parts.push(c);pSave();pinMenuClose();renderPJ();toast('複製しました')};
+  F.appendChild(m)}
 // ---- プロジェクト写真の拡大縮小 ----
 function pzSetup(placing,P){
   if(PZ.p!==P.id)PZ={z:1,tx:0,ty:0,p:P.id};
@@ -787,9 +807,9 @@ function pzSetup(placing,P){
   const mid=()=>{const r=F.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
   $('pzIn').onclick=e=>{e.stopPropagation();zoomAt(1.5,...mid())};$('pzOut').onclick=e=>{e.stopPropagation();zoomAt(1/1.5,...mid())};$('pzFit').onclick=e=>{e.stopPropagation();PZ.z=1;PZ.tx=PZ.ty=0;apply()};
   const pts=new Map();let g=null;
-  F.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});PZ.moved=false;
+  F.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom')||e.target.closest('#pinMenu'))return;if(!e.target.closest('.pin'))pinMenuClose();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});PZ.moved=false;
     if(pts.size===2){const[a,b]=[...pts.values()];g={t:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),z:PZ.z}}else g={t:'pan',x:e.clientX,y:e.clientY,tx:PZ.tx,ty:PZ.ty}});
-  F.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  F.addEventListener('pointermove',e=>{if(PZ.lock)return;if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(g.t==='pinch'&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);PZ.moved=true;zoomAt(g.z*d/g.d/PZ.z,(a.x+b.x)/2,(a.y+b.y)/2)}
     else if(g.t==='pan'){const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)>8)PZ.moved=true;if(PZ.moved&&PZ.z>1){PZ.tx=g.tx+dx;PZ.ty=g.ty+dy;apply()}}});
   const up=e=>{pts.delete(e.pointerId);if(!pts.size)g=null;else if(g&&g.t==='pinch')g={t:'none'}};
