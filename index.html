@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.32
+  バージョン: v0.33
   改変履歴:
+    v0.33 (2026-12-04) ピンのドラッグ時に指と先端の位置関係を保つように修正。吹き出しの尖りを既定で左側に。写真の右端に寄ると自動で右側に切り替え。部位の編集を画面遷移なしで画面下部のパネルで行うように変更
     v0.32 (2026-12-04) 部位名の入力欄を候補ボタンの上に移動し、候補はカーソル位置に挿入。写真設定済みなら「写真を入れ替える」（ピンは維持）、「写真を外す」を削除。「追加」で写真の表示中央にピンを追加。写真の空き場所を長押し→「ピンを追加」で空のピンを追加。「写真をタップして〜」ボタンを削除
     v0.31 (2026-12-04) メーカー名の「GSI」を削除、「Raystudio」を「RAY」に変更（保存済みデータも置き換え）。部位画面のボタンを「色を追加」「位置を調整」「部位を削除」の横一列に。プロジェクト画面の部位一覧を「部位一覧を表示する」ボタンで画面下部に表示する方式に変更
     v0.30 (2026-12-04) パレットから削除した色をプロジェクトの全部位からも削除（既存の削除済みの色も起動時に整理）。登録した色の表記を「番号　色名　メーカー名」の太字に統一
@@ -79,8 +80,9 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
 .catres small{display:block;color:var(--sub);font-size:12px}
 .pin{position:absolute;transform-origin:0 0;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
-.pin::after{content:"";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);border:9px solid transparent;border-top:20px solid #fff;border-bottom:0}
-.pin::before{content:"";position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);border:6px solid transparent;border-top:14px solid rgba(0,0,0,.75);border-bottom:0;z-index:1}
+.pin::after{content:"";position:absolute;left:14px;bottom:-21px;transform:translateX(-50%);border:9px solid transparent;border-top:20px solid #fff;border-bottom:0}
+.pin.tr::after,.pin.tr::before{left:auto;right:14px;transform:translateX(50%)}
+.pin::before{content:"";position:absolute;left:14px;bottom:-15px;transform:translateX(-50%);border:6px solid transparent;border-top:14px solid rgba(0,0,0,.75);border-bottom:0;z-index:1}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -102,7 +104,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.32</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.33</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -681,7 +683,7 @@ function renderPJ(){
       (PJ.length?`<div class="list">${PJ.map(p=>`<div class="item" data-p="${esc(p.id)}"><div style="display:flex;gap:2px;flex:none;width:52px;flex-wrap:wrap">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div><div style="flex:1"><b>${esc(p.name)}</b><small>部位 ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}</small></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>上で名前を入れて追加してください。</div>`);
     $('pjAdd').onclick=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}PJ.unshift({id:uid(),name:n,parts:[]});pSave();renderPJ()};
     el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{PV.p=x.dataset.p;renderPJ();scrollTo(0,0)});return}
-  if(!T){PV.t=null;
+  {
     const placing=PV.place&&PV.place.p===P.id?PV.place:null;
     el.innerHTML=`<div class="row" style="margin-bottom:10px"><button id="pjBack">← プロジェクト一覧</button></div>
     <div class="card"><label for="pjName">プロジェクト名</label><input id="pjName" value="${esc(P.name)}">
@@ -692,7 +694,7 @@ function renderPJ(){
       <div class="opts" id="ptPre" style="margin-top:8px">${['ベースカラー','1影','2影','BL影','1ハイライト','2ハイライト','その他'].map(n=>`<button type="button" data-pre="${n}" style="min-height:40px;border-radius:20px;font-size:14px;padding:0 12px">${n}</button>`).join('')}</div>
       ${placing?`<div class="tgt" style="margin-top:8px">写真の上で「${esc(placing.name)}」の位置をタップしてください <button id="plCancel" style="min-height:32px;margin-left:6px">やめる</button></div>`:''}</div>`+
       `<button id="ptListBtn" style="width:100%;margin-top:12px">部位一覧を表示する（${P.parts.length}）</button>`+
-      (PV.list?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:55vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20">
+      (T?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20"><div id="ptEd"></div></div>`:PV.list?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:55vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20">
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>部位一覧（${P.parts.length}）</b><button id="ptListClose" style="min-height:36px">閉じる</button></div>
         ${(P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${t.name?esc(t.name):'（名称未設定）'}</b><small>${t.items.length}色${t.pos?'・写真に配置済み':''}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)}</div>`:'')+
       `<div class="row" style="margin-top:16px"><button id="pjDel">このプロジェクトを削除</button></div>`;
@@ -701,25 +703,25 @@ function renderPJ(){
     {const inp=$('ptNew');let sel=null;const keep=()=>{sel={s:inp.selectionStart,e:inp.selectionEnd}};['keyup','click','select','input','blur'].forEach(ev=>inp.addEventListener(ev,keep));
      el.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){inp.focus();return}
        const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c}}})}
-    pjImg(P.id).then(src=>{if(!src||PV.p!==P.id||PV.t)return;$('pjImgTxt').textContent='写真を入れ替える';
-      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-50%,calc(-100% - 21px))">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
+    pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgTxt').textContent='写真を入れ替える';
+      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-14px,calc(-100% - 21px))">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
       <p class="st">ピンをタップすると部位のパレットを開きます。ピンはドラッグで移動、写真の空き場所を長押しするとピンを追加できます。2本指で拡大縮小、1本指で写真を移動できます。</p>`;
       pzSetup(placing,P);
       {const F=$('pjFig');let lp=null;const clr=()=>{if(lp){clearTimeout(lp.t);lp=null}};
        F.addEventListener('pointerdown',e=>{const ab=$('pinAddBtn');if(ab&&!e.target.closest('#pinAddBtn'))ab.remove();if(placing||e.target.closest('.pin,.zoom'))return;
          lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{const r=$('pjIn').getBoundingClientRect(),pos={x:(lp.x-r.left)/r.width,y:(lp.y-r.top)/r.height};lp=null;if(pos.x<0||pos.x>1||pos.y<0||pos.y>1)return;PZ.moved=true;
-           const b=document.createElement('button');b.id='pinAddBtn';b.className='pin';b.style.left=pos.x*100+'%';b.style.top=pos.y*100+'%';b.style.transform=`scale(${1/PZ.z}) translate(-50%,calc(-100% - 21px))`;b.textContent='＋ ピンを追加';
+           const b=document.createElement('button');b.id='pinAddBtn';b.className='pin';b.style.left=pos.x*100+'%';b.style.top=pos.y*100+'%';b.style.transform=`scale(${1/PZ.z}) translate(-14px,calc(-100% - 21px))`;b.textContent='＋ ピンを追加';
            b.onclick=ev=>{ev.stopPropagation();P.parts.push({id:uid(),name:'',items:[],pos});pSave();toast('ピンを追加しました（タップして部位名を設定）');renderPJ()};$('pjIn').appendChild(b)},550)}});
        F.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8)clr()});F.addEventListener('pointerup',clr);F.addEventListener('pointercancel',clr);F.addEventListener('contextmenu',e=>e.preventDefault())}
       // ピンのドラッグで位置を変更
       $('pjFigW').querySelectorAll('[data-pin]').forEach(pin=>{let d=null;
-        pin.addEventListener('pointerdown',e=>{e.stopPropagation();pin.setPointerCapture(e.pointerId);d={x:e.clientX,y:e.clientY,mv:false};PZ.moved=false});
+        pin.addEventListener('pointerdown',e=>{e.stopPropagation();pin.setPointerCapture(e.pointerId);const r=$('pjIn').getBoundingClientRect();d={x:e.clientX,y:e.clientY,mv:false,ox:e.clientX-(r.left+parseFloat(pin.style.left)/100*r.width),oy:e.clientY-(r.top+parseFloat(pin.style.top)/100*r.height)};PZ.moved=false});
         pin.addEventListener('pointermove',e=>{if(!d)return;if(!d.mv&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>8){d.mv=true;PZ.moved=true}
-          if(d.mv){const r=$('pjIn').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));pin.style.left=x*100+'%';pin.style.top=y*100+'%';d.pos={x,y}}});
+          if(d.mv){const r=$('pjIn').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-d.ox-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-d.oy-r.top)/r.height));pin.style.left=x*100+'%';pin.style.top=y*100+'%';d.pos={x,y};pinSides()}});
         const end=()=>{if(d&&d.mv&&d.pos){const t=P.parts.find(t=>t.id===pin.dataset.pin);if(t){t.pos=d.pos;pSave();toast('位置を変更しました')}}d=null};
         pin.addEventListener('pointerup',end);pin.addEventListener('pointercancel',end)});
-      $('pjFigW').querySelectorAll('[data-pin]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing||PZ.moved)return;PV.t=x.dataset.pin;PV.open=null;renderPJ();scrollTo(0,0)});
+      $('pjFigW').querySelectorAll('[data-pin]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing||PZ.moved)return;PV.list=false;PV.t=x.dataset.pin;PV.open=null;renderPJ()});
       $('pjFig').onclick=e=>{if(!placing||PZ.moved||e.target.closest('.zoom'))return;const r=$('pjIn').getBoundingClientRect(),pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};if(pos.x<0||pos.x>1||pos.y<0||pos.y>1)return;
         if(placing.t){const t=P.parts.find(t=>t.id===placing.t);if(t)t.pos=pos}else P.parts.push({id:uid(),name:placing.name,items:[],pos});
         PV.place=null;pSave();renderPJ();toast('位置を設定しました')}});
@@ -729,11 +731,14 @@ function renderPJ(){
     $('ptAdd').onclick=()=>{const n=$('ptNew').value.trim();if(!n){toast('部位の名前を入力してください');return}const t={id:uid(),name:n,items:[]};
       const F=$('pjFig');if(F){const W=F.clientWidth,H=F.clientHeight;t.pos={x:Math.min(1,Math.max(0,(W/2-PZ.tx)/PZ.z/W)),y:Math.min(1,Math.max(0,(H/2-PZ.ty)/PZ.z/H))}}
       P.parts.push(t);pSave();renderPJ();toast(t.pos?'写真の中央にピンを追加しました':'部位を追加しました')};
-    el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ();scrollTo(0,0)});
-    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);pSave();PV.p=null;renderPJ()});return}
-  // 部位の画面：色の一覧
-  el.innerHTML=`<div class="row" style="margin-bottom:10px"><button id="ptBack">← ${esc(P.name)}</button></div>
-  <div class="card"><label for="ptName">部位名</label><input id="ptName" value="${esc(T.name)}">
+    el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ()});
+    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);pSave();PV.p=null;renderPJ()});
+    if(T)partEdit(P,T,$('ptEd'));return}
+}
+function partEdit(P,T,el){
+  // 部位の編集（画面下部のパネル）
+  el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><b>部位の編集</b><button id="ptBack" style="min-height:36px">閉じる</button></div>
+  <div><label for="ptName">部位名</label><input id="ptName" value="${esc(T.name)}" placeholder="部位名を入力">
     <label>この部位の色（${T.items.length}色）</label>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${T.items.length?T.items.map(it=>{const d=pal(it.pid);return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;border:1px solid var(--line);border-radius:16px;font-size:13px">${sw(d&&d.hex,22)}<b>${esc(d?ctitle(d):'')}</b></span>`}).join(''):'<span class="st" style="margin:0">まだありません</span>'}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px">
@@ -741,17 +746,17 @@ function renderPJ(){
       <button id="ptPos">位置を調整</button>
       <button id="ptDel">部位を削除</button>
     </div></div>
-  <div id="ptPicker" hidden class="card"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`+
+  <div id="ptPicker" hidden class="card" style="margin-top:10px"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`+
   (T.items.length?`<div class="list">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:10px">
     <div style="display:flex;gap:10px;align-items:center" data-o="${i}">${sw(d&&d.hex,44)}<div style="flex:1"><b>${esc(d?ctitle(d):'')}</b>${it.label?`<small style="display:block;color:var(--sub)">用途：${esc(it.label)}</small>`:''}</div><span>${PV.open===i?'▲':'▼'}</span></div>
     ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex.toUpperCase())}<br>RGB ${esc(d.rgb.join(', '))}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
-      <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}">この部位から外す</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty">色はまだありません。<br>「パレットから色を追加」で選んでください。</div>`)+
+      <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}">この部位から外す</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
 ''; 
   $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
-  $('ptPos').onclick=async()=>{if(!await pjImg(P.id)){toast('先にプロジェクトの画面で写真を設定してください');PV.t=null;renderPJ();return}PV.place={p:P.id,t:T.id,name:T.name};PV.t=null;renderPJ();scrollTo(0,0)};
-  $('ptName').onchange=e=>{const v=e.target.value.trim();if(v){T.name=v;pSave()}};
+  $('ptPos').onclick=async()=>{if(!await pjImg(P.id)){toast('先に写真を設定してください');return}PV.place={p:P.id,t:T.id,name:T.name||'（名称未設定）'};PV.t=null;renderPJ()};
+  $('ptName').onchange=e=>{T.name=e.target.value.trim();pSave();renderPJ()};
   const drawPL=()=>{const q=$('ptQ').value.trim().toLowerCase(),rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
     $('ptPL').innerHTML=rows.length?rows.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1"><b>${esc(ctitle(d))}</b></div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):'<div class="empty">パレットに色がありません</div>';
     $('ptPL').querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{T.items.push({id:uid(),pid:x.dataset.add,label:''});pSave();toast('追加しました');const keep=$('ptQ').value;renderPJ();$('ptPicker').hidden=false;$('ptQ').value=keep;drawPL2()})};
@@ -765,12 +770,16 @@ function renderPJ(){
   $('ptDel').onclick=e=>confirm2(e.target,'',()=>{P.parts=P.parts.filter(t=>t!==T);pSave();PV.t=null;renderPJ()});
 }
 
+// ---- 吹き出しの尖りの左右（既定は左。右端に寄ると右） ----
+function pinSides(){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=F.clientWidth,H=F.clientHeight;
+  I.querySelectorAll('.pin').forEach(b=>{const x=parseFloat(b.style.left)/100*W*PZ.z+PZ.tx,w=b.offsetWidth,tr=x+w-14>W-4&&x-w+14>=0;
+    b.classList.toggle('tr',tr);b.style.transform=`scale(${1/PZ.z}) translate(${tr?'calc(-100% + 14px)':'-14px'},calc(-100% - 21px))`})}
 // ---- プロジェクト写真の拡大縮小 ----
 function pzSetup(placing,P){
   if(PZ.p!==P.id)PZ={z:1,tx:0,ty:0,p:P.id};
   const F=$('pjFig'),I=$('pjIn');
   const apply=()=>{const W=F.clientWidth,H=F.clientHeight;PZ.z=Math.min(8,Math.max(1,PZ.z));PZ.tx=Math.min(0,Math.max(W-W*PZ.z,PZ.tx));PZ.ty=Math.min(0,Math.max(H-H*PZ.z,PZ.ty));
-    I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;I.querySelectorAll('.pin').forEach(b=>b.style.transform=`scale(${1/PZ.z}) translate(-50%,calc(-100% - 21px))`)};
+    I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;pinSides()};PZ.apply=apply;
   const zoomAt=(f,cx,cy)=>{const r=F.getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-PZ.tx)/PZ.z,iy=(py-PZ.ty)/PZ.z;PZ.z=Math.min(8,Math.max(1,PZ.z*f));PZ.tx=px-ix*PZ.z;PZ.ty=py-iy*PZ.z;apply()};
   const img=I.querySelector('img');if(img.complete)apply();else img.onload=apply;
   const mid=()=>{const r=F.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
