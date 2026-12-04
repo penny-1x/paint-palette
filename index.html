@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.46
+  バージョン: v0.47
   改変履歴:
+    v0.47 (2026-12-04) カメラ：画面全体の拡大を止め、映像だけを2本指で拡大（印の円と下のボタンは大きさ・位置が変わらない）。調色：塗料は「同じメーカー」が初期値。メーカーを選ぶ方式に変更し、種類（水性・ラッカー等）の選択を廃止。「異なるメーカーの調色を許可する」で組み合わせるメーカーを選択
     v0.46 (2026-12-04) 調色機能（段階3）を追加：目標の色（カメラ・写真・色指定）に近づく塗料の組み合わせ（1〜3色）と比率を提案。同じ種類の塗料どうしで計算。結果は「調色済みカラー」としてパレットに保存でき、部位の色に表示するとレシピも表示
     v0.45 (2026-12-04) パレット一覧の色表示を小さく（色アイコン半分・文字小さく・メーカー名は小さく通常の太さ）
     v0.44 (2026-12-04) 部位の編集：部位名は表示のみとし、ペンのアイコンで編集モード（候補ボタンを表示、OKで確定）。「この部位の色」の表示を小さく。色の一覧のメーカー名を小さく通常の太さに
@@ -122,7 +123,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.46</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.47</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -134,7 +135,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </section>
 
 <section id="v-mix">
-  <p class="st help">① 目標の色をカメラ・写真・色指定のどれかで決めます。② 使う塗料の条件を選んで「レシピを探す」を押すと、パレットに登録した塗料から近い色になる組み合わせと比率を表示します。比率は「量の割合」です。計算は近似なので、少量で試し塗りしてから調整してください。</p>
+  <p class="st help">① 目標の色をカメラ・写真・色指定のどれかで決めます。② 使うメーカーを選んで（「異なるメーカーの調色を許可する」で複数メーカーの組み合わせも可）「レシピを探す」を押すと、パレットに登録した塗料から近い色になる組み合わせと比率を表示します。比率は「量の割合」です。計算は近似なので、少量で試し塗りしてから調整してください。</p>
   <div class="card">
     <h2>① 目標の色</h2>
     <div class="sw"><div class="chip" id="mxChip" style="background:repeating-linear-gradient(45deg,#ccc 0 6px,#fff 6px 12px)"></div><div class="vals" id="mxVal">未選択</div></div>
@@ -147,8 +148,10 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   </div>
   <div class="card">
     <h2>② 使う塗料</h2>
-    <label for="mxType">塗料の種類（違う種類どうしは混ぜません）</label>
-    <select id="mxType"></select>
+    <label for="mxMk">使うメーカー</label>
+    <select id="mxMk"></select>
+    <div class="opts" style="margin-top:8px"><label class="opt"><input type="checkbox" id="mxMulti"><span>異なるメーカーの調色を許可する</span></label></div>
+    <div id="mxMkW" hidden><label>組み合わせるメーカー（2つ以上）</label><div class="opts" id="mxMks"></div></div>
     <label>混ぜる色の数</label>
     <div class="opts"><label class="opt"><input type="radio" name="mxN" value="2"><span>2色まで</span></label><label class="opt"><input type="radio" name="mxN" value="3" checked><span>3色まで</span></label></div>
     <label>推定色の塗料</label><div class="opts"><label class="opt"><input type="checkbox" id="mxEst" checked><span>推定色の塗料も使う</span></label></div>
@@ -300,11 +303,12 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </nav>
 <div id="askOv" hidden><div class="card"><h2>プロジェクトを保存しますか？</h2><p class="st" id="askTxt"></p>
   <button class="pri" id="askY">保存する</button><button id="askN">保存しない</button><button id="askC">キャンセル</button></div></div>
-<div id="camOv" hidden style="position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column">
-  <div style="position:relative;flex:1;overflow:hidden">
-    <video id="camV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video>
+<div id="camOv" hidden style="position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;touch-action:none">
+  <div id="camBox" style="position:relative;flex:1;overflow:hidden;touch-action:none">
+    <video id="camV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block;transform-origin:0 0"></video>
+    <div class="zoom" style="bottom:12px"><button id="czOut" aria-label="縮小">－</button><button id="czIn" aria-label="拡大">＋</button><button id="czFit">全体</button></div>
     <div id="camMk" hidden style="position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none"></div>
-    <p style="position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000;margin:0">色を読み取りたい場所をタップ</p>
+    <p style="position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000;margin:0">色を読み取りたい場所をタップ（2本指で拡大）</p>
   </div>
   <div style="display:flex;gap:10px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#111;color:#fff">
     <div id="camSw" style="width:48px;height:48px;border-radius:8px;border:1px solid #555;flex:none"></div>
@@ -660,23 +664,42 @@ $('backPhoto').onclick=()=>camOpen(null);
 async function camOpen(cb){camCb=cb;
   try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
   catch(e){toast('カメラを起動できませんでした（カメラの利用を許可してください）');return}
-  $('camV').srcObject=camStream;$('camOv').hidden=false;$('camMk').hidden=true;camCol=null;$('camUse').disabled=true;$('camSw').style.background='';$('camHex').textContent='未選択';
+  $('camV').srcObject=camStream;$('camOv').hidden=false;$('camMk').hidden=true;czReset();camCol=null;$('camUse').disabled=true;$('camSw').style.background='';$('camHex').textContent='未選択';
   try{await $('camV').play()}catch(e){}
 };
 function camStop(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;$('camV').srcObject=null;$('camOv').hidden=true}
 $('camClose').onclick=camStop;
 $('camUse').onclick=()=>{if(!camCol)return;if(camCb){const f=camCb;camStop();f(camCol);return}photoVal=camCol;setColor(camCol);camStop();toast('カメラの色を取り込みました')};
-$('camV').addEventListener('click',e=>{
+// カメラ映像だけを拡大（画面全体は拡大しない）。印の円・ボタンは大きさが変わらない
+const CZ={z:1,tx:0,ty:0,pick:null};
+function czApply(){const B=$('camBox'),W=B.clientWidth,H=B.clientHeight;CZ.z=Math.min(8,Math.max(1,CZ.z));CZ.tx=Math.min(0,Math.max(W-W*CZ.z,CZ.tx));CZ.ty=Math.min(0,Math.max(H-H*CZ.z,CZ.ty));
+  $('camV').style.transform=`translate(${CZ.tx}px,${CZ.ty}px) scale(${CZ.z})`;
+  if(CZ.pick){$('camMk').style.left=(CZ.tx+CZ.pick.x*CZ.z)+'px';$('camMk').style.top=(CZ.ty+CZ.pick.y*CZ.z)+'px'}}
+function czAt(f,cx,cy){const r=$('camBox').getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-CZ.tx)/CZ.z,iy=(py-CZ.ty)/CZ.z;CZ.z=Math.min(8,Math.max(1,CZ.z*f));CZ.tx=px-ix*CZ.z;CZ.ty=py-iy*CZ.z;czApply()}
+function czReset(){CZ.z=1;CZ.tx=CZ.ty=0;CZ.pick=null;$('camV').style.transform=''}
+const czMid=()=>{const r=$('camBox').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+$('czIn').onclick=()=>czAt(1.5,...czMid());$('czOut').onclick=()=>czAt(1/1.5,...czMid());$('czFit').onclick=()=>{CZ.z=1;CZ.tx=CZ.ty=0;czApply()};
+// iPhoneの画面全体の拡大を止める
+['gesturestart','gesturechange','gestureend'].forEach(ev=>$('camOv').addEventListener(ev,e=>e.preventDefault()));
+$('camOv').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+function camPick(cx,cy){
   const v=$('camV'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
   const r=v.getBoundingClientRect(),s=Math.max(r.width/vw,r.height/vh),ox=(r.width-vw*s)/2,oy=(r.height-vh*s)/2;
-  const vx=(e.clientX-r.left-ox)/s,vy=(e.clientY-r.top-oy)/s,R=Math.max(3,Math.round(Math.min(vw,vh)/150));
+  const vx=(cx-r.left-ox)/s,vy=(cy-r.top-oy)/s,R=Math.max(2,Math.round(Math.min(vw,vh)/150/CZ.z));
   const c=document.createElement('canvas');c.width=c.height=R*2;const x=c.getContext('2d',{willReadFrequently:true});
   x.drawImage(v,vx-R,vy-R,R*2,R*2,0,0,R*2,R*2);const d=x.getImageData(0,0,R*2,R*2).data;let t=[0,0,0],n=0;
   for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;t[0]+=d[i];t[1]+=d[i+1];t[2]+=d[i+2];n++}
   if(!n)return;camCol=t.map(q=>Math.round(q/n));
   $('camSw').style.background=hex(camCol);$('camHex').textContent=hex(camCol).toUpperCase();$('camUse').disabled=false;
-  $('camMk').hidden=false;$('camMk').style.left=(e.clientX-r.left)+'px';$('camMk').style.top=(e.clientY-r.top)+'px';
-});
+  const b=$('camBox').getBoundingClientRect();CZ.pick={x:(cx-b.left-CZ.tx)/CZ.z,y:(cy-b.top-CZ.ty)/CZ.z};$('camMk').hidden=false;czApply()}
+{const pts=new Map();let g=null,moved=false;const B=$('camBox');
+  B.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===1)moved=false;
+    if(pts.size===2){const[a,b]=[...pts.values()];g={t:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),z:CZ.z};moved=true}else g={t:'pan',x:e.clientX,y:e.clientY,tx:CZ.tx,ty:CZ.ty}});
+  B.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(g.t==='pinch'&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);czAt(g.z*d/g.d/CZ.z,(a.x+b.x)/2,(a.y+b.y)/2)}
+    else if(g.t==='pan'){const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)>8)moved=true;if(moved&&CZ.z>1){CZ.tx=g.tx+dx;CZ.ty=g.ty+dy;czApply()}}});
+  const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!pts.size){if(!moved&&g&&g.t==='pan'&&e.type==='pointerup')camPick(e.clientX,e.clientY);g=null}else if(g&&g.t==='pinch')g={t:'none'}};
+  B.addEventListener('pointerup',up);B.addEventListener('pointercancel',up)}
 $('goManual').onclick=()=>{step(2);$('autoSt').hidden=true};
 // ---- メーカーから選ぶ ----
 // ---- まとめて登録 ----
@@ -974,12 +997,20 @@ const MX={t:null,img:null,w:null,res:null};
 const LIQ=/クリア|clear|メタリック|metallic|メタル|metal|パール|pearl|ゴールド|シルバー|gold|silver|偏光/i;
 function recipeHTML(rc){const tot=rc.reduce((a,x)=>a+x.parts,0);return `<div class="list" style="gap:4px;margin-top:4px">${rc.map(x=>{const d=pal(x.pid);return `<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d):'（パレットから削除された色）'}</div><b style="white-space:nowrap">${x.parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(x.parts/tot*100)}%）</small></b></div>`}).join('')}</div>`}
 const mxLevel=d=>d<2?['ほぼ同じ','#2e7d32']:d<5?['近い','#558b2f']:d<10?['やや違う','#ef6c00']:['違う','#c62828'];
-function mxUsable(){const ty=$('mxType').value,est=$('mxEst').checked;
-  return db.filter(d=>d.hex&&!d.mixed&&!(d.finish==='メタリック')&&!LIQ.test(d.name||'')&&(est||!d.est)&&(!ty||d.type===ty))}
-function mxInit(){if(!$('mxType').options.length)$('mxType').innerHTML='<option value="">すべて（同じ種類ごとに計算）</option>'+TYPES.map(t=>`<option>${esc(t)}</option>`).join('');mxCount()}
-function mxCount(){const n=mxUsable().length;$('mxCnt').textContent=`計算に使う塗料：${n}色（メタリック・クリアー系は除外）`;$('mxGo').disabled=!MX.t||n<1}
+const mxOk=d=>d.hex&&!d.mixed&&d.finish!=='メタリック'&&!LIQ.test(d.name||'');
+// パレットにあるメーカー（調色に使える色があるもの）を登録の多い順に
+function mxMakers(){const c={};db.filter(mxOk).forEach(d=>{const k=d.maker||'メーカー未設定';c[k]=(c[k]||0)+1});return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'ja')).map(k=>[k,c[k]])}
+const mxSel=()=>$('mxMulti').checked?[...document.querySelectorAll('#mxMks input:checked')].map(x=>x.value):[$('mxMk').value];
+function mxUsable(){const est=$('mxEst').checked,M=new Set(mxSel());return db.filter(d=>mxOk(d)&&(est||!d.est)&&M.has(d.maker||'メーカー未設定'))}
+function mxInit(){const M=mxMakers(),cur=$('mxMk').value,chk=new Set(mxSel());
+  $('mxMk').innerHTML=M.length?M.map(([k,n])=>`<option value="${esc(k)}">${esc(k)}（${n}色）</option>`).join(''):'<option value="">パレットに色がありません</option>';
+  if(M.some(([k])=>k===cur))$('mxMk').value=cur;
+  $('mxMks').innerHTML=M.map(([k,n])=>`<label class="opt"><input type="checkbox" value="${esc(k)}"${chk.has(k)?' checked':''}><span>${esc(k)}（${n}）</span></label>`).join('');
+  $('mxMks').querySelectorAll('input').forEach(x=>x.onchange=mxCount);mxCount()}
+function mxCount(){const multi=$('mxMulti').checked,n=mxUsable().length,k=mxSel().length;$('mxMkW').hidden=!multi;$('mxMk').disabled=multi;
+  $('mxCnt').textContent=multi&&k<2?'組み合わせるメーカーを2つ以上選んでください':`計算に使う塗料：${n}色（メタリック・クリアー系は除外）`;$('mxGo').disabled=!MX.t||n<1||(multi&&k<2)}
 function mxSet(rgb,src){MX.t=rgb;const h=hex(rgb);$('mxChip').style.background=h;$('mxVal').innerHTML=`${h.toUpperCase()}<br>RGB ${rgb.join(', ')}<br><small style="color:var(--sub)">${esc(src)}</small>`;$('mxPick').value=h;MX.res=null;$('mxRes').innerHTML='';mxCount()}
-['mxType','mxEst'].forEach(id=>$(id).onchange=mxCount);
+['mxMk','mxEst','mxMulti'].forEach(id=>$(id).onchange=mxCount);
 $('mxCam').onclick=()=>camOpen(c=>mxSet(c,'カメラから取得'));
 $('mxPick').oninput=e=>mxSet(fromHex(e.target.value),'色を指定');
 $('mxImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=$('mxCv');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);MX.img=c.getContext('2d').getImageData(0,0,c.width,c.height);$('mxPhotoW').hidden=false;toast('目標の色の場所をタップしてください')}catch(err){toast('写真を読み込めませんでした')}e.target.value=''};
@@ -991,7 +1022,7 @@ $('mxGo').onclick=()=>{const L=mxUsable();if(!MX.t||!L.length)return;const maxN=
   MX.w.onmessage=e=>{const m=e.data;if(m.progress!=null&&!m.done){if($('mxPr'))$('mxPr').textContent=`計算中… ${Math.round(m.progress*100)}%`;return}
     if(m.done){MX.res=m.results;MX.w.terminate();MX.w=null;$('mxGo').disabled=false;mxShow()}};
   MX.w.onerror=()=>{$('mxRes').innerHTML='<div class="card"><p class="st">計算できませんでした</p></div>';$('mxGo').disabled=false};
-  MX.w.postMessage({target:hex(MX.t),maxN,paints:L.map(d=>({id:d.id,hex:d.hex,g:d.type||'未設定'}))})};
+  MX.w.postMessage({target:hex(MX.t),maxN,paints:L.map(d=>({id:d.id,hex:d.hex,g:'all'}))})};
 function mxShow(){const R=MX.res||[],th=hex(MX.t);
   $('mxRes').innerHTML=R.length?R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),rc=r.items.map(x=>({pid:x.id,parts:x.parts}));return `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:center"><b>候補${i+1}</b><span style="color:${lc};font-weight:700">${lv}</span></div>
