@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.38
+  バージョン: v0.39
   改変履歴:
+    v0.39 (2026-12-04) まとめて登録（メーカーを選び、カタログの色を複数選択して一括でパレット登録）を追加。パレット一覧をメーカーごとに表示・非表示を切り替えられるように。登録色の長押しメニュー（編集・削除）を追加。色データのない色も登録可能に
     v0.38 (2026-12-04) 削除ボタンの文字を削除しゴミ箱アイコンのみに。確認状態はボタンを赤くし、案内は画面下の通知で表示
     v0.37 (2026-12-04) 部位の色の表示を1か所にまとめる（色を追加ボタンの上）。削除系のボタンをゴミ箱アイコンに変更。複数の削除がある画面では対象名を明記
     v0.36 (2026-12-04) 部位の編集パネルから「位置を調整」「部位を削除」を削除。部位名の候補ボタン（ベースカラー等）を編集パネルにも配置（カーソル位置に挿入、ピンの表示も即時更新）
@@ -111,7 +112,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.38</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.39</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -138,8 +139,20 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     <h2>色を登録</h2>
     <p class="st">登録の方法を選んでください。</p>
     <button class="pri" id="goPick" style="width:100%;min-height:64px;font-size:17px;margin-top:6px">メーカーから選ぶ<br><small style="font-weight:400;font-size:13px">メーカー・ブランドと品番を選ぶだけで自動入力</small></button>
+    <button id="goBulk" style="width:100%;min-height:64px;font-size:17px;margin-top:10px">まとめて登録<br><small style="font-size:13px;color:var(--sub)">メーカーの塗料一覧から複数選んで一括登録</small></button>
     <button id="goManual" style="width:100%;min-height:64px;font-size:17px;margin-top:10px">手動で登録<br><small style="font-size:13px;color:var(--sub)">メーカー名・品番・色などをすべて自分で入力</small></button>
   </div>
+ </div>
+ <div id="stepBulk" hidden>
+  <div class="card">
+    <h2>まとめて登録</h2>
+    <label for="bkMaker">メーカー・ブランド</label>
+    <select id="bkMaker"></select>
+    <div class="row" id="bkBar" hidden style="margin-top:10px;justify-content:space-between"><button id="bkAll">すべて選択</button><button id="bkNone">選択を解除</button></div>
+    <p class="st" id="bkSt"></p>
+  </div>
+  <div class="list" id="bkList"></div>
+  <div style="position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));margin-top:12px"><button class="pri" id="bkGo" disabled style="width:100%;min-height:52px;box-shadow:0 4px 14px rgba(0,0,0,.2)">選択した色を登録</button></div>
  </div>
  <div id="stepPick" hidden>
   <div class="card">
@@ -268,6 +281,7 @@ try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
 // 旧表記の置き換え（v0.06〜v0.08）
 const migrate=d=>{if(d.maker)d.maker=d.maker.replace('（GSIクレオス）','（クレオス）').replace('QUICK IDEA（Raystudio）','QUICK IDEA（RAY）');if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';if(d.maker==='ガイアノーツ'){if(d.type==='ラッカー')d.maker='ガイアノーツ ラッカー';else if(d.type==='エナメル')d.maker='ガイア エナメル'}return d};db=db.map(migrate);
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const ctitle=d=>[d.code,d.name,d.maker].filter(Boolean).join('　');
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('保存に失敗しました（容量不足の可能性）');return false}};
 
@@ -577,7 +591,7 @@ async function autoCat(texts){const c=await loadCat();if(!c||catItem)return;cons
 $('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value])});
 
 // ---- 登録の2画面 ----
-function step(n){['step0','stepPick','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
+function step(n){['step0','stepPick','stepBulk','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',bulk:'stepBulk',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
 // ---- カメラで色を読み取る（撮影せずにタップした場所の色を取得） ----
 let camStream=null,camCol=null;
 $('backPhoto').onclick=async()=>{
@@ -602,6 +616,29 @@ $('camV').addEventListener('click',e=>{
 });
 $('goManual').onclick=()=>{step(2);$('autoSt').hidden=true};
 // ---- メーカーから選ぶ ----
+// ---- まとめて登録 ----
+let bkRows=[],bkSel=new Set();
+const regKey=(m,c)=>m+'\u0000'+nz(c);
+$('goBulk').onclick=async()=>{step('bulk');$('bkSt').textContent='色カタログを読み込み中…';const c=await loadCat();if(!c)return;
+  const order=[...MAJOR,...OTHERS],cnt={};c.forEach(it=>cnt[it.m]=(cnt[it.m]||0)+1);
+  const mks=order.filter(m=>cnt[m]).concat(Object.keys(cnt).filter(m=>!order.includes(m)));
+  $('bkMaker').innerHTML='<option value="">選んでください</option>'+mks.map(m=>`<option value="${esc(m)}">${esc(m)}（${cnt[m]}色）</option>`).join('');
+  $('bkList').innerHTML='';$('bkBar').hidden=true;bkSel=new Set();bkUpd();$('bkSt').textContent='メーカー・ブランドを選ぶと塗料の一覧が表示されます。'};
+function bkUpd(){$('bkGo').disabled=!bkSel.size;$('bkGo').textContent=bkSel.size?`選択した${bkSel.size}色を登録`:'選択した色を登録'}
+$('bkMaker').onchange=()=>{const m=$('bkMaker').value;bkSel=new Set();
+  const have=new Set(db.map(d=>regKey(d.maker,d.code)));
+  bkRows=m?CAT.filter(it=>it.m===m).sort((a,b)=>dispCode(a).localeCompare(dispCode(b),'ja',{numeric:true})):[];
+  $('bkBar').hidden=!m;
+  $('bkList').innerHTML=bkRows.map((it,i)=>{const done=have.has(regKey(it.m,dispCode(it)))||have.has(regKey(it.m,it.c));return `<label class="item" style="cursor:pointer${done?';opacity:.5':''}"><input type="checkbox" data-b="${i}" ${done?'disabled':''} style="width:22px;height:22px;flex:none">${sw(it.x,36)}<div style="flex:1"><b>${esc(dispCode(it))}　${esc(it.n)}</b><small>${done?'登録済み':it.x?'':'色データなし'}</small></div></label>`}).join('');
+  $('bkList').querySelectorAll('[data-b]').forEach(x=>x.onchange=()=>{x.checked?bkSel.add(+x.dataset.b):bkSel.delete(+x.dataset.b);bkUpd()});
+  $('bkSt').textContent=m?`${bkRows.length}色。登録したい色にチェックを入れてください。`:'';bkUpd()};
+$('bkAll').onclick=()=>{$('bkList').querySelectorAll('[data-b]:not(:disabled)').forEach(x=>{x.checked=true;bkSel.add(+x.dataset.b)});bkUpd()};
+$('bkNone').onclick=()=>{$('bkList').querySelectorAll('[data-b]').forEach(x=>x.checked=false);bkSel.clear();bkUpd()};
+$('bkGo').onclick=()=>{if(!bkSel.size)return;const now=new Date().toISOString();let n=0;
+  [...bkSel].sort((a,b)=>a-b).forEach(i=>{const it=bkRows[i],c=it.x?fromHex(it.x):null;
+    db.push({id:uid(),created:now,updated:now,name:it.n,maker:it.m,code:dispCode(it),type:TYPE_OF[it.m]||'',finish:it.f||'',memo:'',rgb:c,hex:c?hex(c):'',cmyk:c?cmyk(c):null,catalogHex:c?hex(c):'',photoHex:'',catalog:{set:it.s,code:it.c,name:it.n}});n++});
+  if(persist()){toast(`${n}色を登録しました`);resetForm();show('pal')}};
+
 $('goPick').onclick=async()=>{step('pick');$('pkSt').textContent='色カタログを読み込み中…';const c=await loadCat();if(!c)return;
   const order=[...MAJOR,...OTHERS],cnt={};c.forEach(it=>cnt[it.m]=(cnt[it.m]||0)+1);
   const mks=order.filter(m=>cnt[m]).concat(Object.keys(cnt).filter(m=>!order.includes(m)));
@@ -648,28 +685,44 @@ function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影'}
 $('clear').onclick=resetForm;
 function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
-  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');catVal=r.catalogHex?fromHex(r.catalogHex):null;photoVal=r.photoHex?fromHex(r.photoHex):null;setColor(r.rgb);$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg');step(2)}
+  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');catVal=r.catalogHex?fromHex(r.catalogHex):null;photoVal=r.photoHex?fromHex(r.photoHex):null;if(r.rgb)setColor(r.rgb);else updCmp();$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg');step(2)}
 $('del').innerHTML=TRASH;
 $('del').onclick=()=>confirm2($('del'),'',()=>{
   db=db.filter(d=>d.id!==editId);persist();pPurge();toast('削除しました');resetForm();show('pal')});
 
 // ---- 一覧 ----
 $('q').oninput=renderList;
+// ---- パレット一覧（メーカーごとに表示・非表示、長押しメニュー） ----
+const HKEY='paintHideMakers';let hideM=new Set();try{hideM=new Set(JSON.parse(localStorage.getItem(HKEY)||'[]'))}catch(e){}
 function renderList(){
   const q=$('q').value.trim().toLowerCase();
   const rows=db.filter(d=>!q||[d.name,d.maker,d.code,d.type,d.finish,d.memo].join(' ').toLowerCase().includes(q));
-  $('list').innerHTML=rows.length?rows.map(d=>`<div class="item" data-id="${esc(d.id)}"><div class="chip" style="background:${esc(d.hex)}"></div>
-    <div style="flex:1"><b>${esc(ctitle(d))}</b><small>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</small>
-</div></div>`).join('')
-    :`<div class="empty">${db.length?'該当する色がありません':'まだ色が登録されていません。<br>下の「色を登録」から追加してください。'}</div>`;
-  $('list').querySelectorAll('.item').forEach(el=>el.onclick=()=>edit(el.dataset.id));
+  if(!rows.length){$('list').innerHTML=`<div class="empty">${db.length?'該当する色がありません':'まだ色が登録されていません。<br>下の「色を登録」から追加してください。'}</div>`;return}
+  const order=[...MAJOR,...OTHERS],g={};rows.forEach(d=>{const k=d.maker||'';(g[k]=g[k]||[]).push(d)});
+  const keys=Object.keys(g).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
+  $('list').innerHTML=keys.map(k=>{const hid=hideM.has(k)&&!q;return `<button class="mkHead" data-g="${esc(k)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px;font-weight:700"><span>${esc(k||'メーカー未設定')}（${g[k].length}）</span><span>${hid?'▶ 表示する':'▼'}</span></button>`+
+    (hid?'':g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true})).map(d=>`<div class="item" data-id="${esc(d.id)}" style="-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">${sw(d.hex,52)}
+    <div style="flex:1"><b>${esc(ctitle(d))}</b><small>${esc([d.type,d.finish,d.hex?'':'色未設定'].filter(Boolean).join(' / '))}</small></div></div>`).join(''))}).join('');
+  $('list').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;hideM.has(k)?hideM.delete(k):hideM.add(k);try{localStorage.setItem(HKEY,JSON.stringify([...hideM]))}catch(e){}renderList()});
+  $('list').querySelectorAll('.item').forEach(el=>{let lp=null,fired=false;
+    el.addEventListener('pointerdown',e=>{fired=false;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{fired=true;lp=null;palMenu(el.dataset.id,e.clientX,e.clientY)},500)}});
+    el.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8){clearTimeout(lp.t);lp=null}});
+    const up=()=>{if(lp){clearTimeout(lp.t);lp=null}};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    el.onclick=()=>{if(fired)return;edit(el.dataset.id)}});
 }
+function palMenuClose(){const m=$('palMenu');if(m)m.remove()}
+function palMenu(id,x,y){palMenuClose();const d=db.find(r=>r.id===id);if(!d)return;const m=document.createElement('div');m.id='palMenu';
+  m.style.cssText=`position:fixed;z-index:60;display:flex;gap:6px;padding:6px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.3);left:${Math.max(8,Math.min(innerWidth-160,x-60))}px;top:${Math.max(8,Math.min(innerHeight-130,y+12))}px`;
+  m.innerHTML=`<button data-m="e" style="min-height:44px">編集</button><button data-m="d" style="min-height:44px" aria-label="削除" title="削除">${TRASH}</button>`;
+  m.querySelector('[data-m=e]').onclick=()=>{palMenuClose();edit(id)};
+  m.querySelector('[data-m=d]').onclick=e=>confirm2(e.currentTarget,'',()=>{db=db.filter(r=>r.id!==id);persist();pPurge();palMenuClose();renderList();toast('削除しました')});
+  document.body.appendChild(m);setTimeout(()=>document.addEventListener('pointerdown',function f(e){if(!e.target.closest('#palMenu')){palMenuClose();document.removeEventListener('pointerdown',f)}}),0)}
 
 // ---- プロジェクト・部位ごとのパレット管理（段階2） ----
 const PKEY='paintProjects.v1';let PJ=[];
 try{PJ=JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){PJ=[]}
 const pSave=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PJ))}catch(e){toast('保存に失敗しました')}};
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let PV={p:null,t:null,open:null,place:null};let PZ={z:1,tx:0,ty:0,p:null};
 // 写真は容量が大きいのでIndexedDBに保存（キー：プロジェクトID）
 const IDB=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,ng)=>{const r=indexedDB.open('paintImgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}));
@@ -756,7 +809,7 @@ function partEdit(P,T,el){
     </div>`+
   (T.items.length?`<div class="list">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:10px">
     <div style="display:flex;gap:10px;align-items:center" data-o="${i}">${sw(d&&d.hex,44)}<div style="flex:1"><b>${esc(d?ctitle(d):'')}</b>${it.label?`<small style="display:block;color:var(--sub)">用途：${esc(it.label)}</small>`:''}</div><span>${PV.open===i?'▲':'▼'}</span></div>
-    ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex.toUpperCase())}<br>RGB ${esc(d.rgb.join(', '))}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
+    ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex?d.hex.toUpperCase():'未設定')}<br>RGB ${esc(d.rgb?d.rgb.join(', '):'未設定')}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
@@ -825,7 +878,7 @@ $('exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'paint-palette',ver:
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`palette-${new Date().toLocaleDateString('sv')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:j.palette;if(!Array.isArray(arr))throw 0;
-    const ids=new Set(db.map(d=>d.id));let n=0;for(const r of arr)if(r&&r.id&&Array.isArray(r.rgb)&&!ids.has(r.id)){db.push(migrate(r));n++}
+    const ids=new Set(db.map(d=>d.id));let n=0;for(const r of arr)if(r&&r.id&&(Array.isArray(r.rgb)||r.rgb===null)&&!ids.has(r.id)){db.push(migrate(r));n++}
     let m=0;if(Array.isArray(j.projects)){const pids=new Set(PJ.map(p=>p.id));for(const p of j.projects)if(p&&p.id&&Array.isArray(p.parts)&&!pids.has(p.id)){PJ.push(p);m++}pSave()}
     persist();renderList();toast(`色${n}件・プロジェクト${m}件を読み込みました`)}catch(_){toast('読み込めないファイルです')}
   e.target.value=''};
