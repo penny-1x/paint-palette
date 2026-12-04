@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.33
+  バージョン: v0.34
   改変履歴:
+    v0.34 (2026-12-04) 吹き出しの尖りを、吹き出しの真横から横向きに出す形に変更（既定は左向き、右端では右向き）
     v0.33 (2026-12-04) ピンのドラッグ時に指と先端の位置関係を保つように修正。吹き出しの尖りを既定で左側に。写真の右端に寄ると自動で右側に切り替え。部位の編集を画面遷移なしで画面下部のパネルで行うように変更
     v0.32 (2026-12-04) 部位名の入力欄を候補ボタンの上に移動し、候補はカーソル位置に挿入。写真設定済みなら「写真を入れ替える」（ピンは維持）、「写真を外す」を削除。「追加」で写真の表示中央にピンを追加。写真の空き場所を長押し→「ピンを追加」で空のピンを追加。「写真をタップして〜」ボタンを削除
     v0.31 (2026-12-04) メーカー名の「GSI」を削除、「Raystudio」を「RAY」に変更（保存済みデータも置き換え）。部位画面のボタンを「色を追加」「位置を調整」「部位を削除」の横一列に。プロジェクト画面の部位一覧を「部位一覧を表示する」ボタンで画面下部に表示する方式に変更
@@ -80,9 +81,10 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
 .catres small{display:block;color:var(--sub);font-size:12px}
 .pin{position:absolute;transform-origin:0 0;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
-.pin::after{content:"";position:absolute;left:14px;bottom:-21px;transform:translateX(-50%);border:9px solid transparent;border-top:20px solid #fff;border-bottom:0}
-.pin.tr::after,.pin.tr::before{left:auto;right:14px;transform:translateX(50%)}
-.pin::before{content:"";position:absolute;left:14px;bottom:-15px;transform:translateX(-50%);border:6px solid transparent;border-top:14px solid rgba(0,0,0,.75);border-bottom:0;z-index:1}
+.pin::after{content:"";position:absolute;left:-21px;top:50%;transform:translateY(-50%);border:9px solid transparent;border-right:20px solid #fff;border-left:0}
+.pin::before{content:"";position:absolute;left:-15px;top:50%;transform:translateY(-50%);border:6px solid transparent;border-right:14px solid rgba(0,0,0,.75);border-left:0;z-index:1}
+.pin.tr::after{left:auto;right:-21px;border-right:0;border-left:20px solid #fff}
+.pin.tr::before{left:auto;right:-15px;border-right:0;border-left:14px solid rgba(0,0,0,.75)}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -104,7 +106,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.33</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.34</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -704,14 +706,14 @@ function renderPJ(){
      el.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){inp.focus();return}
        const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c}}})}
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgTxt').textContent='写真を入れ替える';
-      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(-14px,calc(-100% - 21px))">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
+      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(21px,-50%)">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
       <p class="st">ピンをタップすると部位のパレットを開きます。ピンはドラッグで移動、写真の空き場所を長押しするとピンを追加できます。2本指で拡大縮小、1本指で写真を移動できます。</p>`;
       pzSetup(placing,P);
       {const F=$('pjFig');let lp=null;const clr=()=>{if(lp){clearTimeout(lp.t);lp=null}};
        F.addEventListener('pointerdown',e=>{const ab=$('pinAddBtn');if(ab&&!e.target.closest('#pinAddBtn'))ab.remove();if(placing||e.target.closest('.pin,.zoom'))return;
          lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{const r=$('pjIn').getBoundingClientRect(),pos={x:(lp.x-r.left)/r.width,y:(lp.y-r.top)/r.height};lp=null;if(pos.x<0||pos.x>1||pos.y<0||pos.y>1)return;PZ.moved=true;
-           const b=document.createElement('button');b.id='pinAddBtn';b.className='pin';b.style.left=pos.x*100+'%';b.style.top=pos.y*100+'%';b.style.transform=`scale(${1/PZ.z}) translate(-14px,calc(-100% - 21px))`;b.textContent='＋ ピンを追加';
+           const b=document.createElement('button');b.id='pinAddBtn';b.className='pin';b.style.left=pos.x*100+'%';b.style.top=pos.y*100+'%';b.style.transform=`scale(${1/PZ.z}) translate(21px,-50%)`;b.textContent='＋ ピンを追加';
            b.onclick=ev=>{ev.stopPropagation();P.parts.push({id:uid(),name:'',items:[],pos});pSave();toast('ピンを追加しました（タップして部位名を設定）');renderPJ()};$('pjIn').appendChild(b)},550)}});
        F.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8)clr()});F.addEventListener('pointerup',clr);F.addEventListener('pointercancel',clr);F.addEventListener('contextmenu',e=>e.preventDefault())}
       // ピンのドラッグで位置を変更
@@ -772,8 +774,8 @@ function partEdit(P,T,el){
 
 // ---- 吹き出しの尖りの左右（既定は左。右端に寄ると右） ----
 function pinSides(){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=F.clientWidth,H=F.clientHeight;
-  I.querySelectorAll('.pin').forEach(b=>{const x=parseFloat(b.style.left)/100*W*PZ.z+PZ.tx,w=b.offsetWidth,tr=x+w-14>W-4&&x-w+14>=0;
-    b.classList.toggle('tr',tr);b.style.transform=`scale(${1/PZ.z}) translate(${tr?'calc(-100% + 14px)':'-14px'},calc(-100% - 21px))`})}
+  I.querySelectorAll('.pin').forEach(b=>{const x=parseFloat(b.style.left)/100*W*PZ.z+PZ.tx,w=b.offsetWidth,tr=x+21+w>W-4&&x-21-w>=0;
+    b.classList.toggle('tr',tr);b.style.transform=`scale(${1/PZ.z}) translate(${tr?'calc(-100% - 21px)':'21px'},-50%)`})}
 // ---- プロジェクト写真の拡大縮小 ----
 function pzSetup(placing,P){
   if(PZ.p!==P.id)PZ={z:1,tx:0,ty:0,p:P.id};
