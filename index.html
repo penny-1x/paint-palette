@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.48
+  バージョン: v0.49
   改変履歴:
+    v0.49 (2026-12-05) 調色：写真をタップしたときの印にメーカー名が表示され、メーカーの選択欄が空になる不具合を修正（部品の名前の重複）
     v0.48 (2026-12-05) 調色：「写真から選ぶ」の写真もカメラと同様に写真だけを拡大（画面全体は拡大しない。印の円は大きさが変わらない。＋－全体ボタン付き）
     v0.47 (2026-12-04) カメラ：画面全体の拡大を止め、映像だけを2本指で拡大（印の円と下のボタンは大きさ・位置が変わらない）。調色：塗料は「同じメーカー」が初期値。メーカーを選ぶ方式に変更し、種類（水性・ラッカー等）の選択を廃止。「異なるメーカーの調色を許可する」で組み合わせるメーカーを選択
     v0.46 (2026-12-04) 調色機能（段階3）を追加：目標の色（カメラ・写真・色指定）に近づく塗料の組み合わせ（1〜3色）と比率を提案。同じ種類の塗料どうしで計算。結果は「調色済みカラー」としてパレットに保存でき、部位の色に表示するとレシピも表示
@@ -124,7 +125,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.48</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.49</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -145,7 +146,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">写真から選ぶ<input id="mxImgIn" type="file" accept="image/*" hidden></label>
       <label class="btn" style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:15px">色を指定<input id="mxPick" type="color" value="#808080" style="width:28px;height:28px;padding:0;border:0;background:none"></label>
     </div>
-    <div id="mxPhotoW" hidden style="margin-top:10px"><div id="mxBox" style="position:relative;overflow:hidden;border-radius:8px;touch-action:none;background:#000"><canvas id="mxCv" style="width:100%;display:block;transform-origin:0 0"></canvas><div id="mxMk" hidden style="position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none"></div><div class="zoom"><button id="mzOut" aria-label="縮小">－</button><button id="mzIn" aria-label="拡大">＋</button><button id="mzFit">全体</button></div></div><p class="st">写真の目標の色の場所をタップしてください（周りの色を平均して取ります）。2本指で写真だけを拡大できます。</p></div>
+    <div id="mxPhotoW" hidden style="margin-top:10px"><div id="mxBox" style="position:relative;overflow:hidden;border-radius:8px;touch-action:none;background:#000"><canvas id="mxCv" style="width:100%;display:block;transform-origin:0 0"></canvas><div id="mxPin" hidden style="position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none"></div><div class="zoom"><button id="mzOut" aria-label="縮小">－</button><button id="mzIn" aria-label="拡大">＋</button><button id="mzFit">全体</button></div></div><p class="st">写真の目標の色の場所をタップしてください（周りの色を平均して取ります）。2本指で写真だけを拡大できます。</p></div>
   </div>
   <div class="card">
     <h2>② 使う塗料</h2>
@@ -1019,7 +1020,7 @@ $('mxImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const
 const MZ={z:1,tx:0,ty:0,pick:null};
 function mzApply(){const B=$('mxBox'),W=B.clientWidth,H=B.clientHeight;MZ.z=Math.min(8,Math.max(1,MZ.z));MZ.tx=Math.min(0,Math.max(W-W*MZ.z,MZ.tx));MZ.ty=Math.min(0,Math.max(H-H*MZ.z,MZ.ty));
   $('mxCv').style.transform=`translate(${MZ.tx}px,${MZ.ty}px) scale(${MZ.z})`;
-  if(MZ.pick){$('mxMk').hidden=false;$('mxMk').style.left=(MZ.tx+MZ.pick.x*MZ.z)+'px';$('mxMk').style.top=(MZ.ty+MZ.pick.y*MZ.z)+'px'}else $('mxMk').hidden=true}
+  if(MZ.pick){$('mxPin').hidden=false;$('mxPin').style.left=(MZ.tx+MZ.pick.x*MZ.z)+'px';$('mxPin').style.top=(MZ.ty+MZ.pick.y*MZ.z)+'px'}else $('mxPin').hidden=true}
 function mzAt(f,cx,cy){const r=$('mxBox').getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-MZ.tx)/MZ.z,iy=(py-MZ.ty)/MZ.z;MZ.z=Math.min(8,Math.max(1,MZ.z*f));MZ.tx=px-ix*MZ.z;MZ.ty=py-iy*MZ.z;mzApply()}
 function mzReset(){MZ.z=1;MZ.tx=MZ.ty=0;MZ.pick=null;mzApply()}
 const mzMid=()=>{const r=$('mxBox').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
