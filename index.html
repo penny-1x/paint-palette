@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.39
+  バージョン: v0.40
   改変履歴:
+    v0.40 (2026-12-04) 色データのない色に、色名から推定した色を割り当て（「推定色」と表示）。登録済みの色未設定の色にも自動で反映。手動で色を変えて保存すると推定の表示は消える
     v0.39 (2026-12-04) まとめて登録（メーカーを選び、カタログの色を複数選択して一括でパレット登録）を追加。パレット一覧をメーカーごとに表示・非表示を切り替えられるように。登録色の長押しメニュー（編集・削除）を追加。色データのない色も登録可能に
     v0.38 (2026-12-04) 削除ボタンの文字を削除しゴミ箱アイコンのみに。確認状態はボタンを赤くし、案内は画面下の通知で表示
     v0.37 (2026-12-04) 部位の色の表示を1か所にまとめる（色を追加ボタンの上）。削除系のボタンをゴミ箱アイコンに変更。複数の削除がある画面では対象名を明記
@@ -112,7 +113,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.39</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.40</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -560,7 +561,7 @@ function guessMaker(text){if(getMaker())return;const t=text.replace(/\s+/g,' ');
 let CAT=null,catLoading=null;
 const nz=s=>String(s||'').toUpperCase().replace(/[\s\-‐－ー._]/g,'');
 function loadCat(){if(CAT||catLoading)return catLoading;
-  catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x,f])=>({m,s,c,n,x,f:f||'',k:nz(c),kn:(n+' '+s).toLowerCase()}));return CAT})
+  catLoading=fetch('paints.json').then(r=>r.json()).then(j=>{CAT=j.paints.map(([m,s,c,n,x,f,e])=>({m,s,c,n,x,f:f||'',e:!!e,k:nz(c),kn:(n+' '+s).toLowerCase()}));return CAT})
     .catch(()=>{catLoading=null;$('catSt').textContent='色カタログを読み込めませんでした。通信を確認してください。';return null});return catLoading}
 // 品番の表記ゆれ（Mr.カラーの「C3」→「3」など）を吸収
 const codeKeys=it=>{const k=it.k,ks=[k];if(it.m==='Mr.カラー（クレオス）'&&/^\d/.test(k))ks.push('C'+k);if(/^0+\d/.test(k))ks.push(k.replace(/^0+/,''));return ks};
@@ -629,14 +630,14 @@ $('bkMaker').onchange=()=>{const m=$('bkMaker').value;bkSel=new Set();
   const have=new Set(db.map(d=>regKey(d.maker,d.code)));
   bkRows=m?CAT.filter(it=>it.m===m).sort((a,b)=>dispCode(a).localeCompare(dispCode(b),'ja',{numeric:true})):[];
   $('bkBar').hidden=!m;
-  $('bkList').innerHTML=bkRows.map((it,i)=>{const done=have.has(regKey(it.m,dispCode(it)))||have.has(regKey(it.m,it.c));return `<label class="item" style="cursor:pointer${done?';opacity:.5':''}"><input type="checkbox" data-b="${i}" ${done?'disabled':''} style="width:22px;height:22px;flex:none">${sw(it.x,36)}<div style="flex:1"><b>${esc(dispCode(it))}　${esc(it.n)}</b><small>${done?'登録済み':it.x?'':'色データなし'}</small></div></label>`}).join('');
+  $('bkList').innerHTML=bkRows.map((it,i)=>{const done=have.has(regKey(it.m,dispCode(it)))||have.has(regKey(it.m,it.c));return `<label class="item" style="cursor:pointer${done?';opacity:.5':''}"><input type="checkbox" data-b="${i}" ${done?'disabled':''} style="width:22px;height:22px;flex:none">${sw(it.x,36)}<div style="flex:1"><b>${esc(dispCode(it))}　${esc(it.n)}</b><small>${done?'登録済み':!it.x?'色データなし':it.e?'推定色':''}</small></div></label>`}).join('');
   $('bkList').querySelectorAll('[data-b]').forEach(x=>x.onchange=()=>{x.checked?bkSel.add(+x.dataset.b):bkSel.delete(+x.dataset.b);bkUpd()});
   $('bkSt').textContent=m?`${bkRows.length}色。登録したい色にチェックを入れてください。`:'';bkUpd()};
 $('bkAll').onclick=()=>{$('bkList').querySelectorAll('[data-b]:not(:disabled)').forEach(x=>{x.checked=true;bkSel.add(+x.dataset.b)});bkUpd()};
 $('bkNone').onclick=()=>{$('bkList').querySelectorAll('[data-b]').forEach(x=>x.checked=false);bkSel.clear();bkUpd()};
 $('bkGo').onclick=()=>{if(!bkSel.size)return;const now=new Date().toISOString();let n=0;
   [...bkSel].sort((a,b)=>a-b).forEach(i=>{const it=bkRows[i],c=it.x?fromHex(it.x):null;
-    db.push({id:uid(),created:now,updated:now,name:it.n,maker:it.m,code:dispCode(it),type:TYPE_OF[it.m]||'',finish:it.f||'',memo:'',rgb:c,hex:c?hex(c):'',cmyk:c?cmyk(c):null,catalogHex:c?hex(c):'',photoHex:'',catalog:{set:it.s,code:it.c,name:it.n}});n++});
+    db.push({id:uid(),created:now,updated:now,name:it.n,maker:it.m,code:dispCode(it),type:TYPE_OF[it.m]||'',finish:it.f||'',memo:'',rgb:c,hex:c?hex(c):'',cmyk:c?cmyk(c):null,catalogHex:c?hex(c):'',photoHex:'',est:!!(c&&it.e),catalog:{set:it.s,code:it.c,name:it.n}});n++});
   if(persist()){toast(`${n}色を登録しました`);resetForm();show('pal')}};
 
 $('goPick').onclick=async()=>{step('pick');$('pkSt').textContent='色カタログを読み込み中…';const c=await loadCat();if(!c)return;
@@ -648,11 +649,11 @@ let pkList=[];
 $('pkMaker').onchange=()=>{const m=$('pkMaker').value;
   pkList=m?CAT.filter(it=>it.m===m).sort((a,b)=>dispCode(a).localeCompare(dispCode(b),'ja',{numeric:true})):[];
   $('pkCode').disabled=!m;
-  $('pkCode').innerHTML=m?'<option value="">選んでください</option>'+pkList.map((it,i)=>`<option value="${i}">${esc(dispCode(it))}　${esc(it.n)}${it.x?'':'（色データなし）'}</option>`).join(''):'<option value="">先にメーカー・ブランドを選んでください</option>';
+  $('pkCode').innerHTML=m?'<option value="">選んでください</option>'+pkList.map((it,i)=>`<option value="${i}">${esc(dispCode(it))}　${esc(it.n)}${!it.x?'（色データなし）':it.e?'（推定色）':''}</option>`).join(''):'<option value="">先にメーカー・ブランドを選んでください</option>';
   $('pkSt').textContent=m?`${pkList.length}色から品番を選んでください。`:''};
 $('pkCode').onchange=()=>{const v=$('pkCode').value;if(v==='')return;const it=pkList[+v];
   resetForm();setMaker(it.m,true);applyCat(it);step(2);
-  const A=$('autoSt');A.hidden=false;A.textContent=`カタログから自動入力しました：${dispCode(it)} ${it.n}（${it.m}）。内容を確認して保存してください。`+(it.x?'':' この色は色データがないため、カラーチャートで色を設定するか、「写真から読み取る」で写真の色をタップしてください。')};
+  const A=$('autoSt');A.hidden=false;A.textContent=`カタログから自動入力しました：${dispCode(it)} ${it.n}（${it.m}）。内容を確認して保存してください。`+(!it.x?' この色は色データがないため、カラーチャートで色を設定するか、「カメラで色を読み取る」で色を取得してください。':it.e?' 色は色名からの推定色です。カラーチャートなどで調整してください。':'')};
 $('skipPhoto').onclick=()=>{step(2);$('autoSt').hidden=true};
 $('goReg').onclick=async()=>{
   step(2);const A=$('autoSt');A.hidden=false;A.textContent='自動認識中…（文字の読み取り → メーカー・ブランドの推定 → 色カタログとの照合）';
@@ -673,7 +674,8 @@ $('save').onclick=()=>{
   const now=new Date().toISOString(),rec=editId?db.find(d=>d.id===editId):{id:Date.now().toString(36),created:now};
   for(const k in F)rec[k]=$(F[k]).value.trim();
   rec.maker=getMaker();rec.type=getType();rec.finish=getFinish();
-  rec.catalogHex=catVal?hex(catVal):(rec.catalogHex||'');rec.photoHex=photoVal?hex(photoVal):(rec.photoHex||'');if(catItem)rec.catalog={set:catItem.s,code:catItem.c,name:catItem.n};
+  rec.catalogHex=catVal?hex(catVal):(rec.catalogHex||'');
+  rec.est=!!((rec.est||(catItem&&catItem.e))&&hex(rgb)===(rec.catalogHex||'').toLowerCase());rec.photoHex=photoVal?hex(photoVal):(rec.photoHex||'');if(catItem)rec.catalog={set:catItem.s,code:catItem.c,name:catItem.n};
   rec.rgb=rgb;rec.hex=hex(rgb);rec.cmyk=cmyk(rgb);rec.updated=now;
   const t=thumb();if(t)rec.thumb=t;
   if($('ocrChips').dataset.raw)rec.ocr=$('ocrChips').dataset.raw;
@@ -702,7 +704,7 @@ function renderList(){
   const keys=Object.keys(g).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
   $('list').innerHTML=keys.map(k=>{const hid=hideM.has(k)&&!q;return `<button class="mkHead" data-g="${esc(k)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px;font-weight:700"><span>${esc(k||'メーカー未設定')}（${g[k].length}）</span><span>${hid?'▶ 表示する':'▼'}</span></button>`+
     (hid?'':g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true})).map(d=>`<div class="item" data-id="${esc(d.id)}" style="-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">${sw(d.hex,52)}
-    <div style="flex:1"><b>${esc(ctitle(d))}</b><small>${esc([d.type,d.finish,d.hex?'':'色未設定'].filter(Boolean).join(' / '))}</small></div></div>`).join(''))}).join('');
+    <div style="flex:1"><b>${esc(ctitle(d))}</b><small>${esc([d.type,d.finish,!d.hex?'色未設定':d.est?'推定色':''].filter(Boolean).join(' / '))}</small></div></div>`).join(''))}).join('');
   $('list').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;hideM.has(k)?hideM.delete(k):hideM.add(k);try{localStorage.setItem(HKEY,JSON.stringify([...hideM]))}catch(e){}renderList()});
   $('list').querySelectorAll('.item').forEach(el=>{let lp=null,fired=false;
     el.addEventListener('pointerdown',e=>{fired=false;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{fired=true;lp=null;palMenu(el.dataset.id,e.clientX,e.clientY)},500)}});
@@ -735,6 +737,8 @@ const pal=id=>db.find(d=>d.id===id);
 // パレットにない色をすべての部位から取り除く
 function pPurge(){const ids=new Set(db.map(d=>d.id));let n=0;PJ.forEach(p=>p.parts.forEach(t=>{const b=t.items.length;t.items=t.items.filter(it=>ids.has(it.pid));n+=b-t.items.length}));if(n)pSave();return n}
 pPurge();
+loadCat().then(c=>{if(!c)return;let n=0;db.forEach(d=>{if(d.rgb)return;const k=nz(d.code);const it=c.find(x=>x.m===d.maker&&x.x&&(x.k===k||codeKeys(x).includes(k)));if(!it)return;
+  const v=fromHex(it.x);d.rgb=v;d.hex=hex(v);d.cmyk=cmyk(v);d.catalogHex=hex(v);d.est=!!it.e;n++});if(n){persist();if($('v-pal').classList.contains('on'))renderList();toast(`色未設定の${n}色に推定色を割り当てました`)}});
 const sw=(hx,s=36)=>`<i style="display:inline-block;width:${s}px;height:${s}px;border-radius:6px;border:1px solid var(--line);flex:none;background:${hx?esc(hx):'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)'}"></i>`;
 function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';btn.style.background='var(--acc)';btn.style.color='#fff';btn.style.borderColor='var(--acc)';toast('もう一度押すと削除します');setTimeout(()=>{btn.dataset.c='';btn.style.background=btn.style.color=btn.style.borderColor=''},3000);return}fn()}
 function renderPJ(){
