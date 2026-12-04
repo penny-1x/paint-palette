@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.42
+  バージョン: v0.43
   改変履歴:
+    v0.43 (2026-12-04) 部位に色を追加する画面：検索欄は虫眼鏡アイコンを押したときだけ表示。色の一覧をメーカーごとの開閉式リストにまとめ、先頭に「調色済みカラー」（今後の調色機能で作った色）を用意
     v0.42 (2026-12-04) 使い方の説明文は右上の「？」を押したときだけ表示。プロジェクト写真の拡大率・表示位置をプロジェクトごとに記憶し、画面移動や再起動後も同じ状態で表示。ピン操作の説明を現在の操作に合わせて修正
     v0.41 (2026-12-04) トップ画面（プロジェクト・色の登録・調色）を追加。プロジェクトは直前に見ていたものを開く。プロジェクトごとに保存（写真・ピン位置・部位の色）し、別のプロジェクトや画面に移るときに保存確認を表示
     v0.40 (2026-12-04) 色データのない色に、色名から推定した色を割り当て（「推定色」と表示）。登録済みの色未設定の色にも自動で反映。手動で色を変えて保存すると推定の表示は消える
@@ -118,7 +119,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.42</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.43</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -301,6 +302,9 @@ let db=[];
 try{db=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){db=[]}
 // 旧表記の置き換え（v0.06〜v0.08）
 const migrate=d=>{if(d.maker)d.maker=d.maker.replace('（GSIクレオス）','（クレオス）').replace('QUICK IDEA（Raystudio）','QUICK IDEA（RAY）');if(['水性アクリル（模型用）','水性アクリル','水性アクリル（エマルジョン）','水性絵具','水性マーカー'].includes(d.type))d.type='水性';if(d.finish==='つや消し')d.finish='艶消し';if(d.maker==='ガイアノーツ'){if(d.type==='ラッカー')d.maker='ガイアノーツ ラッカー';else if(d.type==='エナメル')d.maker='ガイア エナメル'}return d};db=db.map(migrate);
+const SEARCH='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-4px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+const MIXED='調色済みカラー';// 調色機能で作った色（d.mixed=true）をまとめる見出し
+let PLopen=new Set(),PLsearch=false;// 色を追加する画面：開いているメーカー・検索欄の表示
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const ctitle=d=>[d.code,d.name,d.maker].filter(Boolean).join('　');
@@ -860,15 +864,23 @@ function partEdit(P,T,el){
       <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
 `<button class="pri" id="ptPick" style="width:100%;margin-top:12px">色を追加</button>
-  <div id="ptPicker" hidden class="card" style="margin-top:10px"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
+  <div id="ptPicker" hidden class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center"><b>色を選ぶ</b><button id="ptSrch" aria-label="検索" title="検索" style="width:40px;height:40px;min-height:40px;padding:0">${SEARCH}</button></div><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索" hidden style="margin-top:8px"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
   $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
   const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin)pin.innerHTML=sw((pal((T.items[0]||{}).pid)||{}).hex,18)+esc(T.name)};
   $('ptName').addEventListener('input',e=>nameLive(e.target.value));presetBind($('ptName'),$('ptPre2'),nameLive);
-  const drawPL=()=>{const q=$('ptQ').value.trim().toLowerCase(),rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
-    $('ptPL').innerHTML=rows.length?rows.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1"><b>${esc(ctitle(d))}</b></div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):'<div class="empty">パレットに色がありません</div>';
-    $('ptPL').querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{T.items.push({id:uid(),pid:x.dataset.add,label:''});pSave();toast('追加しました');const keep=$('ptQ').value;renderPJ();$('ptPicker').hidden=false;$('ptQ').value=keep;drawPL2()})};
+  const drawPL=()=>{const q=PLsearch?$('ptQ').value.trim().toLowerCase():'',rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
+    const order=[...MAJOR,...OTHERS],g={[MIXED]:[]};rows.forEach(d=>{const k=d.mixed?MIXED:(d.maker||'メーカー未設定');(g[k]=g[k]||[]).push(d)});
+    const keys=Object.keys(g).filter(k=>k!==MIXED).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
+    if(!(q&&!g[MIXED].length))keys.unshift(MIXED);
+    if(!rows.length&&q){$('ptPL').innerHTML='<div class="empty">該当する色がありません</div>';return}
+    $('ptPL').innerHTML=keys.map(k=>{const op=!!q||PLopen.has(k),L=g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true}));
+      return `<button class="mkHead" data-pg="${esc(k)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:700"><span>${esc(k)}（${L.length}）</span><span>${op?'▲':'▼'}</span></button>`+
+      (op?(L.length?L.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1"><b>${esc(ctitle(d))}</b></div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):`<div class="empty" style="padding:8px 0">${k===MIXED?'調色した色はまだありません（調色機能で作成予定）':'色がありません'}</div>`):'')}).join('');
+    $('ptPL').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(q)return;const k=b.dataset.pg;PLopen.has(k)?PLopen.delete(k):PLopen.add(k);drawPL()});
+    $('ptPL').querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{T.items.push({id:uid(),pid:x.dataset.add,label:''});pSave();toast('追加しました');const keep=$('ptQ').value,st=$('ptPL').scrollTop;renderPJ();$('ptPicker').hidden=false;$('ptQ').value=keep;$('ptQ').hidden=!PLsearch;drawPL2();$('ptPL').scrollTop=st})};
   const drawPL2=()=>{drawPL()};
-  $('ptPick').onclick=()=>{$('ptPicker').hidden=false;drawPL();$('ptQ').focus()};$('ptQ').oninput=drawPL;$('ptPickClose').onclick=()=>$('ptPicker').hidden=true;
+  $('ptPick').onclick=()=>{$('ptPicker').hidden=false;$('ptQ').hidden=!PLsearch;drawPL()};
+  $('ptSrch').onclick=()=>{PLsearch=!PLsearch;$('ptQ').hidden=!PLsearch;if(PLsearch)$('ptQ').focus();else $('ptQ').value='';drawPL()};$('ptQ').oninput=drawPL;$('ptPickClose').onclick=()=>$('ptPicker').hidden=true;
   el.querySelectorAll('[data-o]').forEach(x=>x.onclick=()=>{const i=+x.dataset.o;PV.open=PV.open===i?null:i;renderPJ()});
   el.querySelectorAll('[data-l]').forEach(x=>x.onchange=()=>{T.items[+x.dataset.l].label=x.value.trim();pSave();renderPJ()});
   const mv=(i,d)=>{const j=i+d;if(j<0||j>=T.items.length)return;[T.items[i],T.items[j]]=[T.items[j],T.items[i]];PV.open=j;pSave();renderPJ()};

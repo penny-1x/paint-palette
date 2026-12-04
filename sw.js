@@ -1,5 +1,6 @@
-// 調色パレット Service Worker  v0.14
+// 調色パレット Service Worker  v0.15
 // 改変履歴:
+//   v0.15 キャッシュ名更新のみ（アプリv0.43）
 //   v0.14 キャッシュ名更新のみ（アプリv0.42）
 //   v0.13 キャッシュ名更新のみ（アプリv0.41）
 //   v0.12 文字認識モデル（models/）はキャッシュ優先にして、毎回の再ダウンロードを防止
@@ -8,7 +9,7 @@
 //   v0.03 キャッシュ名更新のみ
 //   v0.02 アプリ本体はネットワーク優先に変更（更新がすぐ反映されるように）。通信できない時はキャッシュで起動
 //   v0.01 初版（画面一式をキャッシュしてオフライン起動に対応）
-const C = 'paint-v0.14';
+const C = 'paint-v0.15';
 const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './paints.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
