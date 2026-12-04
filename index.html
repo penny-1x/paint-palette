@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.44
+  バージョン: v0.45
   改変履歴:
+    v0.45 (2026-12-04) パレット一覧の色表示を小さく（色アイコン半分・文字小さく・メーカー名は小さく通常の太さ）
     v0.44 (2026-12-04) 部位の編集：部位名は表示のみとし、ペンのアイコンで編集モード（候補ボタンを表示、OKで確定）。「この部位の色」の表示を小さく。色の一覧のメーカー名を小さく通常の太さに
     v0.43 (2026-12-04) 部位に色を追加する画面：検索欄は虫眼鏡アイコンを押したときだけ表示。色の一覧をメーカーごとの開閉式リストにまとめ、先頭に「調色済みカラー」（今後の調色機能で作った色）を用意
     v0.42 (2026-12-04) 使い方の説明文は右上の「？」を押したときだけ表示。プロジェクト写真の拡大率・表示位置をプロジェクトごとに記憶し、画面移動や再起動後も同じ状態で表示。ピン操作の説明を現在の操作に合わせて修正
@@ -120,7 +121,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.44</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.45</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -737,8 +738,8 @@ function renderList(){
   const order=[...MAJOR,...OTHERS],g={};rows.forEach(d=>{const k=d.maker||'';(g[k]=g[k]||[]).push(d)});
   const keys=Object.keys(g).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
   $('list').innerHTML=keys.map(k=>{const hid=hideM.has(k)&&!q;return `<button class="mkHead" data-g="${esc(k)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px;font-weight:700"><span>${esc(k||'メーカー未設定')}（${g[k].length}）</span><span>${hid?'▶ 表示する':'▼'}</span></button>`+
-    (hid?'':g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true})).map(d=>`<div class="item" data-id="${esc(d.id)}" style="-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">${sw(d.hex,52)}
-    <div style="flex:1"><b>${esc(ctitle(d))}</b><small>${esc([d.type,d.finish,!d.hex?'色未設定':d.est?'推定色':''].filter(Boolean).join(' / '))}</small></div></div>`).join(''))}).join('');
+    (hid?'':g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true})).map(d=>`<div class="item" data-id="${esc(d.id)}" style="-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:6px 10px;gap:8px;font-size:13px">${sw(d.hex,26)}
+    <div style="flex:1;line-height:1.35">${ctHTML(d)}<small style="display:block;font-size:11px">${esc([d.type,d.finish,!d.hex?'色未設定':d.est?'推定色':''].filter(Boolean).join(' / '))}</small></div></div>`).join(''))}).join('');
   $('list').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;hideM.has(k)?hideM.delete(k):hideM.add(k);try{localStorage.setItem(HKEY,JSON.stringify([...hideM]))}catch(e){}renderList()});
   $('list').querySelectorAll('.item').forEach(el=>{let lp=null,fired=false;
     el.addEventListener('pointerdown',e=>{fired=false;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{fired=true;lp=null;palMenu(el.dataset.id,e.clientX,e.clientY)},500)}});
