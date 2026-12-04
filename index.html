@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.41
+  バージョン: v0.42
   改変履歴:
+    v0.42 (2026-12-04) 使い方の説明文は右上の「？」を押したときだけ表示。プロジェクト写真の拡大率・表示位置をプロジェクトごとに記憶し、画面移動や再起動後も同じ状態で表示。ピン操作の説明を現在の操作に合わせて修正
     v0.41 (2026-12-04) トップ画面（プロジェクト・色の登録・調色）を追加。プロジェクトは直前に見ていたものを開く。プロジェクトごとに保存（写真・ピン位置・部位の色）し、別のプロジェクトや画面に移るときに保存確認を表示
     v0.40 (2026-12-04) 色データのない色に、色名から推定した色を割り当て（「推定色」と表示）。登録済みの色未設定の色にも自動で反映。手動で色を変えて保存すると推定の表示は消える
     v0.39 (2026-12-04) まとめて登録（メーカーを選び、カタログの色を複数選択して一括でパレット登録）を追加。パレット一覧をメーカーごとに表示・非表示を切り替えられるように。登録色の長押しメニュー（編集・削除）を追加。色データのない色も登録可能に
@@ -110,15 +111,17 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 .empty{color:var(--sub);text-align:center;padding:30px 0}
 .home{display:grid;gap:14px;margin-top:10px}.home button{min-height:110px;font-size:24px;font-weight:700;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.home button small{font-size:13px;font-weight:400;color:var(--sub)}
 #askOv{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}#askOv .card{width:100%;max-width:360px;margin:0}#askOv button{width:100%;margin-top:8px}
+.help{display:none!important}body.hlp .help{display:block!important;background:light-dark(#eef4ff,#1c2433);border-radius:8px;padding:6px 10px}body.hlp #helpBtn{background:var(--acc);color:#fff;border-color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d1f24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.41</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.42</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
+  <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
   <div class="home">
     <button data-go="pj">プロジェクト<small id="homePJ"></small></button>
     <button data-go="reg">色の登録</button>
@@ -131,6 +134,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 <section id="v-pj"><div id="pjBody"></div></section>
 
 <section id="v-pal">
+  <p class="st help">メーカー名を押すと、そのメーカーの色の表示・非表示を切り替えます。色を長押しすると「編集・削除」のメニューを表示します。</p>
   <div class="row" style="margin-bottom:10px">
     <input id="q" type="search" placeholder="色名・メーカー・ブランド・品番で検索" style="flex:1">
   </div>
@@ -141,7 +145,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <button id="exp">書き出し</button>
       <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">読み込み<input id="imp" type="file" accept="application/json" hidden></label>
     </div>
-    <p class="st">データはこのiPhoneのブラウザ内に保存されます。定期的に書き出してください。</p>
+    <p class="st help">データはこのiPhoneのブラウザ内に保存されます。定期的に書き出してください。</p>
     <p class="st">色カタログ：<a href="https://github.com/Arcturus5404/miniature-paints">miniature-paints</a>（MIT License, © 2022 Rick Fleuren）のデータを使用。値は非公式の近似値です。</p>
     <p class="st">文字認識：<a href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a> PP-OCRv4（Apache License 2.0）、<a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web</a>（MIT License）を使用。</p>
   </div>
@@ -151,7 +155,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
  <div id="step0">
   <div class="card">
     <h2>色を登録</h2>
-    <p class="st">登録の方法を選んでください。</p>
+    <p class="st help">登録の方法を選んでください。</p>
     <button class="pri" id="goPick" style="width:100%;min-height:64px;font-size:17px;margin-top:6px">メーカーから選ぶ<br><small style="font-weight:400;font-size:13px">メーカー・ブランドと品番を選ぶだけで自動入力</small></button>
     <button id="goBulk" style="width:100%;min-height:64px;font-size:17px;margin-top:10px">まとめて登録<br><small style="font-size:13px;color:var(--sub)">メーカーの塗料一覧から複数選んで一括登録</small></button>
     <button id="goManual" style="width:100%;min-height:64px;font-size:17px;margin-top:10px">手動で登録<br><small style="font-size:13px;color:var(--sub)">メーカー名・品番・色などをすべて自分で入力</small></button>
@@ -202,11 +206,11 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <button id="mReset">補正を解除</button>
     </div>
     <p class="st" id="status">塗料のラベルが写るように撮影してください。</p>
-    <p class="st">2本指で拡大縮小、1本指でドラッグすると移動します。文字が傾いている場合は「回転」で水平にしてください（回転すると、取得位置の印と選択範囲は解除されます）。</p>
+    <p class="st help">2本指で拡大縮小、1本指でドラッグすると移動します。文字が傾いている場合は「回転」で水平にしてください（回転すると、取得位置の印と選択範囲は解除されます）。</p>
   </div>
   <div class="card">
     <div class="tgt" id="ocrTgt" hidden></div>
-    <p class="st">必要なら「① 塗料の色をタップ」で写真の色を、「② 文字の範囲を選ぶ」でラベルの位置を指定してから押してください。</p>
+    <p class="st help">必要なら「① 塗料の色をタップ」で写真の色を、「② 文字の範囲を選ぶ」でラベルの位置を指定してから押してください。</p>
     <button class="pri" id="goReg" disabled style="width:100%;font-size:17px">色を登録 →</button>
     <button id="skipPhoto" style="width:100%;margin-top:8px">写真を使わずに入力へ進む</button>
   </div>
@@ -225,7 +229,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
       <button id="cmpPhoto" disabled><i></i>写真</button>
       <button id="cmpNow" disabled><i></i>調整後（保存される色）</button>
     </div>
-    <p class="st">カタログ・写真の色をタップすると、その色に戻せます。</p>
+    <p class="st help">カタログ・写真の色をタップすると、その色に戻せます。</p>
     <label>カラーチャートで微調整</label>
     <div class="svw" id="svw"><canvas id="sv"></canvas><b id="svDot"></b></div>
     <input id="hue" type="range" min="0" max="360" step="1" value="0" aria-label="色相">
@@ -314,7 +318,8 @@ const VIEWS=['home','pal','reg','pj','mix'];
 // 画面移動：プロジェクト画面から離れるときは保存確認
 async function go(v){if(VIEWS.find(x=>$('v-'+x).classList.contains('on'))==='pj'&&v!=='pj'&&!(await pLeave()))return;
   if(v==='pj'&&!PV.p){const l=localStorage.getItem('paintLastPJ');if(l&&PJ.some(p=>p.id===l))pOpen(l)}show(v)}
-function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',v===x));if(v==='home')homeInfo();if(v==='pal')renderList();if(v==='pj')renderPJ();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
+$('helpBtn').onclick=()=>{document.body.classList.toggle('hlp');const on=document.body.classList.contains('hlp');if(on&&![...document.querySelectorAll('.help')].some(x=>x.offsetParent))toast('この画面の説明はありません')};
+function show(v){document.body.classList.remove('hlp');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',v===x));if(v==='home')homeInfo();if(v==='pal')renderList();if(v==='pj')renderPJ();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
 
 // ---- 画像・表示（拡大縮小） ----
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -749,7 +754,7 @@ try{PJ=JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){PJ=[]}
 let PB=null,PIMG=null;const clone=o=>JSON.parse(JSON.stringify(o));
 const pWrite=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PJ.map(p=>PB&&p.id===PB.id?PB:p)))}catch(e){toast('保存に失敗しました')}};
 const pSave=pWrite;
-function pOpen(id){const P=PJ.find(p=>p.id===id);if(!P)return;PV={p:id,t:null,open:null,place:null};PB=clone(P);PIMG=null;PZ.p=null;try{localStorage.setItem('paintLastPJ',id)}catch(e){}}
+function pOpen(id){const P=PJ.find(p=>p.id===id);if(!P)return;PV={p:id,t:null,open:null,place:null};PB=clone(P);PIMG=null;try{localStorage.setItem('paintLastPJ',id)}catch(e){}}
 const pDirty=()=>{const P=PB&&PJ.find(p=>p.id===PB.id);return !!P&&(PIMG!==null||JSON.stringify(P)!==JSON.stringify(PB))};
 async function pCommit(){const P=PB&&PJ.find(p=>p.id===PB.id);if(!P)return true;
   if(PIMG!==null){try{await IDB.put(P.id,PIMG);imgCache[P.id]=PIMG;PIMG=null}catch(e){toast('写真を保存できませんでした');return false}}
@@ -806,7 +811,7 @@ function renderPJ(){
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgTxt').textContent='写真を入れ替える';
       $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin${t.side==='r'?' tr':''}" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(${t.side==='r'?'calc(-100% - 21px)':'21px'},-50%)" data-side="${t.side||''}">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
-      <p class="st">ピンをタップすると部位のパレットを開きます。ピンはドラッグで移動、写真の空き場所を長押しするとピンを追加できます。2本指で拡大縮小、1本指で写真を移動できます。</p>`;
+      <p class="st help">ピンを長押しすると移動できます（指を放すと位置を確定）。長押しして動かさずに放すと「編集・削除・複製」のメニューを表示します。写真の空き場所を長押しするとピンを追加できます。2本指で拡大縮小、拡大中は1本指で写真を移動できます。拡大の状態はプロジェクトごとに記憶します。</p>`;
       pzSetup(placing,P);
       {const F=$('pjFig');let lp=null;const clr=()=>{if(lp){clearTimeout(lp.t);lp=null}};
        F.addEventListener('pointerdown',e=>{const ab=$('pinAddBtn');if(ab&&!e.target.closest('#pinAddBtn'))ab.remove();if(placing||e.target.closest('.pin,.zoom'))return;
@@ -838,7 +843,7 @@ function renderPJ(){
       const F=$('pjFig');if(F){const W=F.clientWidth,H=F.clientHeight;t.pos={x:Math.min(1,Math.max(0,(W/2-PZ.tx)/PZ.z/W)),y:Math.min(1,Math.max(0,(H/2-PZ.ty)/PZ.z/H))}}
       P.parts.push(t);pSave();renderPJ();toast(t.pos?'写真の中央にピンを追加しました':'部位を追加しました')};
     el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ()});
-    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);PB=null;PIMG=null;pWrite();PV.p=null;if(localStorage.getItem('paintLastPJ')===P.id)localStorage.removeItem('paintLastPJ');renderPJ()});
+    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);PB=null;PIMG=null;pWrite();PV.p=null;if(localStorage.getItem('paintLastPJ')===P.id)localStorage.removeItem('paintLastPJ');{const m=zMap();delete m[P.id];localStorage.setItem(ZKEY,JSON.stringify(m))}renderPJ()});
     if(T)partEdit(P,T,$('ptEd'));return}
 }
 function partEdit(P,T,el){
@@ -894,11 +899,14 @@ function pinMenu(pin,T,P){pinMenuClose();const F=$('pjFig'),fr=F.getBoundingClie
   m.querySelector('[data-m=c]').onclick=()=>{const c=JSON.parse(JSON.stringify(T));c.id=uid();c.items.forEach(it=>it.id=uid());c.name=T.name?T.name+'（コピー）':'';if(c.pos)c.pos={x:Math.min(1,c.pos.x+.04),y:Math.min(1,c.pos.y+.06)};delete c.side;P.parts.push(c);pSave();pinMenuClose();renderPJ();toast('複製しました')};
   F.appendChild(m)}
 // ---- プロジェクト写真の拡大縮小 ----
+// 拡大率と表示位置（写真の幅・高さに対する割合）をプロジェクトごとに記憶
+const ZKEY='paintZoom';const zMap=()=>{try{return JSON.parse(localStorage.getItem(ZKEY)||'{}')}catch(e){return{}}};let zT=null;
+function zKeep(id,W,H){if(!W||!H)return;clearTimeout(zT);const v={z:+PZ.z.toFixed(3),fx:+(PZ.tx/W).toFixed(4),fy:+(PZ.ty/H).toFixed(4)};zT=setTimeout(()=>{const m=zMap();m[id]=v;try{localStorage.setItem(ZKEY,JSON.stringify(m))}catch(e){}},250)}
 function pzSetup(placing,P){
-  if(PZ.p!==P.id)PZ={z:1,tx:0,ty:0,p:P.id};
+  if(PZ.p!==P.id){const m=zMap()[P.id];PZ={z:m?m.z:1,tx:0,ty:0,fx:m?m.fx:0,fy:m?m.fy:0,p:P.id}}
   const F=$('pjFig'),I=$('pjIn');
-  const apply=()=>{const W=F.clientWidth,H=F.clientHeight;PZ.z=Math.min(8,Math.max(1,PZ.z));PZ.tx=Math.min(0,Math.max(W-W*PZ.z,PZ.tx));PZ.ty=Math.min(0,Math.max(H-H*PZ.z,PZ.ty));
-    I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;pinSides()};PZ.apply=apply;
+  const apply=()=>{const W=F.clientWidth,H=F.clientHeight;if(PZ.fx!=null&&W){PZ.tx=PZ.fx*W;PZ.ty=PZ.fy*H;PZ.fx=PZ.fy=null}PZ.z=Math.min(8,Math.max(1,PZ.z));PZ.tx=Math.min(0,Math.max(W-W*PZ.z,PZ.tx));PZ.ty=Math.min(0,Math.max(H-H*PZ.z,PZ.ty));
+    I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;pinSides();zKeep(P.id,W,H)};PZ.apply=apply;
   const zoomAt=(f,cx,cy)=>{const r=F.getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-PZ.tx)/PZ.z,iy=(py-PZ.ty)/PZ.z;PZ.z=Math.min(8,Math.max(1,PZ.z*f));PZ.tx=px-ix*PZ.z;PZ.ty=py-iy*PZ.z;apply()};
   const img=I.querySelector('img');if(img.complete)apply();else img.onload=apply;
   const mid=()=>{const r=F.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
