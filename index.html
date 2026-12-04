@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.37
+  バージョン: v0.38
   改変履歴:
+    v0.38 (2026-12-04) 削除ボタンの文字を削除しゴミ箱アイコンのみに。確認状態はボタンを赤くし、案内は画面下の通知で表示
     v0.37 (2026-12-04) 部位の色の表示を1か所にまとめる（色を追加ボタンの上）。削除系のボタンをゴミ箱アイコンに変更。複数の削除がある画面では対象名を明記
     v0.36 (2026-12-04) 部位の編集パネルから「位置を調整」「部位を削除」を削除。部位名の候補ボタン（ベースカラー等）を編集パネルにも配置（カーソル位置に挿入、ピンの表示も即時更新）
     v0.35 (2026-12-04) ピン操作を変更：1回タッチでは反応しない。長押しで移動可能→放して位置確定。長押しのまま放すとメニュー（編集・削除・複製）。尖りの向きは移動時のみ決め、保存して拡大縮小では変えない
@@ -110,7 +111,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.37</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.38</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -682,7 +683,7 @@ const pal=id=>db.find(d=>d.id===id);
 function pPurge(){const ids=new Set(db.map(d=>d.id));let n=0;PJ.forEach(p=>p.parts.forEach(t=>{const b=t.items.length;t.items=t.items.filter(it=>ids.has(it.pid));n+=b-t.items.length}));if(n)pSave();return n}
 pPurge();
 const sw=(hx,s=36)=>`<i style="display:inline-block;width:${s}px;height:${s}px;border-radius:6px;border:1px solid var(--line);flex:none;background:${hx?esc(hx):'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)'}"></i>`;
-function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';const t=btn.innerHTML;btn.innerHTML=TRASH+' もう一度押すと削除';setTimeout(()=>{btn.dataset.c='';btn.innerHTML=t},3000);return}fn()}
+function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';btn.style.background='var(--acc)';btn.style.color='#fff';btn.style.borderColor='var(--acc)';toast('もう一度押すと削除します');setTimeout(()=>{btn.dataset.c='';btn.style.background=btn.style.color=btn.style.borderColor=''},3000);return}fn()}
 function renderPJ(){
   const el=$('pjBody'),P=PJ.find(p=>p.id===PV.p),T=P&&P.parts.find(t=>t.id===PV.t);
   if(!P){PV={p:null,t:null,open:null};
@@ -704,7 +705,7 @@ function renderPJ(){
       (T?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20"><div id="ptEd"></div></div>`:PV.list?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:55vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20">
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>部位一覧（${P.parts.length}）</b><button id="ptListClose" style="min-height:36px">閉じる</button></div>
         ${(P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${t.name?esc(t.name):'（名称未設定）'}</b><small>${t.items.length}色${t.pos?'・写真に配置済み':''}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)}</div>`:'')+
-      `<div class="row" style="margin-top:16px"><button id="pjDel">${TRASH} プロジェクトを削除</button></div>`;
+      `<div class="row" style="margin-top:16px"><button id="pjDel" aria-label="プロジェクトを削除" title="プロジェクトを削除">${TRASH}</button></div>`;
     $('pjBack').onclick=()=>{PV.p=null;PV.place=null;PV.list=false;renderPJ()};
     $('ptListBtn').onclick=()=>{PV.list=!PV.list;renderPJ()};if($('ptListClose'))$('ptListClose').onclick=()=>{PV.list=false;renderPJ()};
     presetBind($('ptNew'),$('ptPre'));
@@ -758,7 +759,7 @@ function partEdit(P,T,el){
     ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex.toUpperCase())}<br>RGB ${esc(d.rgb.join(', '))}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
-      <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}">${TRASH} この色を部位から削除</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
+      <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
 `<button class="pri" id="ptPick" style="width:100%;margin-top:12px">色を追加</button>
   <div id="ptPicker" hidden class="card" style="margin-top:10px"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
   $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
@@ -792,7 +793,7 @@ function pinSides(only){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=
 function pinMenuClose(){const m=$('pinMenu');if(m)m.remove()}
 function pinMenu(pin,T,P){pinMenuClose();const F=$('pjFig'),fr=F.getBoundingClientRect(),pr=pin.getBoundingClientRect(),m=document.createElement('div');m.id='pinMenu';
   m.style.cssText=`position:absolute;z-index:5;display:flex;gap:6px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.3);left:${Math.max(4,Math.min(fr.width-210,pr.left-fr.left))}px;top:${Math.max(4,Math.min(fr.height-52,pr.bottom-fr.top+6))}px`;
-  m.innerHTML='<button data-m="e" style="min-height:40px">編集</button><button data-m="d" style="min-height:40px">'+TRASH+' ピンを削除</button><button data-m="c" style="min-height:40px">複製</button>';
+  m.innerHTML='<button data-m="e" style="min-height:40px">編集</button><button data-m="d" style="min-height:40px" aria-label="ピンを削除" title="ピンを削除">'+TRASH+'</button><button data-m="c" style="min-height:40px">複製</button>';
   m.addEventListener('pointerdown',e=>e.stopPropagation());
   m.querySelector('[data-m=e]').onclick=()=>{pinMenuClose();PV.list=false;PV.t=T.id;PV.open=null;renderPJ()};
   m.querySelector('[data-m=d]').onclick=e=>confirm2(e.target,'',()=>{P.parts=P.parts.filter(t=>t!==T);pSave();pinMenuClose();renderPJ();toast('削除しました')});
