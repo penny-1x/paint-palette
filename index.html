@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.40
+  バージョン: v0.41
   改変履歴:
+    v0.41 (2026-12-04) トップ画面（プロジェクト・色の登録・調色）を追加。プロジェクトは直前に見ていたものを開く。プロジェクトごとに保存（写真・ピン位置・部位の色）し、別のプロジェクトや画面に移るときに保存確認を表示
     v0.40 (2026-12-04) 色データのない色に、色名から推定した色を割り当て（「推定色」と表示）。登録済みの色未設定の色にも自動で反映。手動で色を変えて保存すると推定の表示は消える
     v0.39 (2026-12-04) まとめて登録（メーカーを選び、カタログの色を複数選択して一括でパレット登録）を追加。パレット一覧をメーカーごとに表示・非表示を切り替えられるように。登録色の長押しメニュー（編集・削除）を追加。色データのない色も登録可能に
     v0.38 (2026-12-04) 削除ボタンの文字を削除しゴミ箱アイコンのみに。確認状態はボタンを赤くし、案内は画面下の通知で表示
@@ -100,24 +101,36 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chips button{min-height:36px;font-size:14px;padding:0 10px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;border-radius:0;min-height:56px;background:none}
+nav button{flex:1;border:0;border-radius:0;min-height:56px;background:none;font-size:14px;white-space:nowrap;padding:0 2px}
 nav button.on{outline:none;color:var(--acc);font-weight:700}
 .list{display:grid;gap:8px}
 .item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
 .item .chip{width:52px;height:52px}
 .item b{display:block}.item small{color:var(--sub);font-size:13px}
 .empty{color:var(--sub);text-align:center;padding:30px 0}
+.home{display:grid;gap:14px;margin-top:10px}.home button{min-height:110px;font-size:24px;font-weight:700;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.home button small{font-size:13px;font-weight:400;color:var(--sub)}
+#askOv{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}#askOv .card{width:100%;max-width:360px;margin:0}#askOv button{width:100%;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d1f24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.40</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.41</small></h1></header>
+
+<section id="v-home" class="on">
+  <div class="home">
+    <button data-go="pj">プロジェクト<small id="homePJ"></small></button>
+    <button data-go="reg">色の登録</button>
+    <button data-go="mix">調色<small>準備中</small></button>
+  </div>
+</section>
+
+<section id="v-mix"><div class="card"><h2>調色</h2><p class="st">準備中です（段階3で作成します）。</p></div></section>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
-<section id="v-pal" class="on">
+<section id="v-pal">
   <div class="row" style="margin-bottom:10px">
     <input id="q" type="search" placeholder="色名・メーカー・ブランド・品番で検索" style="flex:1">
   </div>
@@ -248,10 +261,13 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </section>
 
 <nav>
-  <button data-v="pal" class="on">パレット</button>
+  <button data-v="home" class="on">トップ</button>
   <button data-v="pj">プロジェクト</button>
-  <button data-v="reg">色を登録</button>
+  <button data-v="reg">色の登録</button>
+  <button data-v="pal">パレット</button>
 </nav>
+<div id="askOv" hidden><div class="card"><h2>プロジェクトを保存しますか？</h2><p class="st" id="askTxt"></p>
+  <button class="pri" id="askY">保存する</button><button id="askN">保存しない</button><button id="askC">キャンセル</button></div></div>
 <div id="camOv" hidden style="position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column">
   <div style="position:relative;flex:1;overflow:hidden">
     <video id="camV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video>
@@ -292,8 +308,13 @@ const fromHex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const cmyk=([r,g,b])=>{const R=r/255,G=g/255,B=b/255,k=1-Math.max(R,G,B);if(k>=1)return[0,0,0,100];return[(1-R-k)/(1-k),(1-G-k)/(1-k),(1-B-k)/(1-k),k].map(v=>Math.round(v*100))};
 
 // ---- 画面切替 ----
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='reg'&&$('v-reg').classList.contains('on')&&!editId){resetForm();return}show(b.dataset.v)});
-function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('v-pal').classList.toggle('on',v==='pal');$('v-reg').classList.toggle('on',v==='reg');$('v-pj').classList.toggle('on',v==='pj');if(v==='pal')renderList();if(v==='pj')renderPJ();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='reg'&&$('v-reg').classList.contains('on')&&!editId){resetForm();return}go(b.dataset.v)});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+const VIEWS=['home','pal','reg','pj','mix'];
+// 画面移動：プロジェクト画面から離れるときは保存確認
+async function go(v){if(VIEWS.find(x=>$('v-'+x).classList.contains('on'))==='pj'&&v!=='pj'&&!(await pLeave()))return;
+  if(v==='pj'&&!PV.p){const l=localStorage.getItem('paintLastPJ');if(l&&PJ.some(p=>p.id===l))pOpen(l)}show(v)}
+function show(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',v===x));if(v==='home')homeInfo();if(v==='pal')renderList();if(v==='pj')renderPJ();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
 
 // ---- 画像・表示（拡大縮小） ----
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -724,18 +745,33 @@ function palMenu(id,x,y){palMenuClose();const d=db.find(r=>r.id===id);if(!d)retu
 // ---- プロジェクト・部位ごとのパレット管理（段階2） ----
 const PKEY='paintProjects.v1';let PJ=[];
 try{PJ=JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){PJ=[]}
-const pSave=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PJ))}catch(e){toast('保存に失敗しました')}};
+// 開いているプロジェクトは「保存」するまで保存済みの内容(PB)を記録し、編集中の内容は記録しない
+let PB=null,PIMG=null;const clone=o=>JSON.parse(JSON.stringify(o));
+const pWrite=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PJ.map(p=>PB&&p.id===PB.id?PB:p)))}catch(e){toast('保存に失敗しました')}};
+const pSave=pWrite;
+function pOpen(id){const P=PJ.find(p=>p.id===id);if(!P)return;PV={p:id,t:null,open:null,place:null};PB=clone(P);PIMG=null;PZ.p=null;try{localStorage.setItem('paintLastPJ',id)}catch(e){}}
+const pDirty=()=>{const P=PB&&PJ.find(p=>p.id===PB.id);return !!P&&(PIMG!==null||JSON.stringify(P)!==JSON.stringify(PB))};
+async function pCommit(){const P=PB&&PJ.find(p=>p.id===PB.id);if(!P)return true;
+  if(PIMG!==null){try{await IDB.put(P.id,PIMG);imgCache[P.id]=PIMG;PIMG=null}catch(e){toast('写真を保存できませんでした');return false}}
+  PB=clone(P);pWrite();return true}
+function pRevert(){const i=PB?PJ.findIndex(p=>p.id===PB.id):-1;if(i>=0)PJ[i]=clone(PB);PIMG=null;PV.t=null;PV.place=null;PV.open=null}
+function askSave(name){return new Promise(ok=>{$('askTxt').textContent=`「${name}」に保存していない変更があります。`;$('askOv').hidden=false;
+  const done=r=>{$('askOv').hidden=true;ok(r)};$('askY').onclick=()=>done('y');$('askN').onclick=()=>done('n');$('askC').onclick=()=>done('c')})}
+// プロジェクトから離れる前の確認。続行してよければtrue
+async function pLeave(){if(!pDirty())return true;const P=PJ.find(p=>p.id===PB.id),r=await askSave(P.name);
+  if(r==='c')return false;if(r==='y'){if(!(await pCommit()))return false;toast('保存しました')}else{pRevert();toast('変更を破棄しました')}return true}
+function homeInfo(){const l=localStorage.getItem('paintLastPJ'),P=PJ.find(p=>p.id===(PV.p||l));$('homePJ').textContent=P?`前回：${P.name}`:''}
 let PV={p:null,t:null,open:null,place:null};let PZ={z:1,tx:0,ty:0,p:null};
 // 写真は容量が大きいのでIndexedDBに保存（キー：プロジェクトID）
 const IDB=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,ng)=>{const r=indexedDB.open('paintImgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}));
   const tx=(m,f)=>open().then(d=>new Promise((ok,ng)=>{const t=d.transaction('img',m),s=t.objectStore('img'),q=f(s);t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ng(t.error)}));
   return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
 const imgCache={};
-async function pjImg(id){if(!(id in imgCache)){try{imgCache[id]=await IDB.get(id)||''}catch(e){imgCache[id]=''}}return imgCache[id]}
+async function pjImg(id){if(PIMG!==null&&PB&&PB.id===id)return PIMG;if(!(id in imgCache)){try{imgCache[id]=await IDB.get(id)||''}catch(e){imgCache[id]=''}}return imgCache[id]}
 function shrink(file){return new Promise(async(ok,ng)=>{try{const b=await createImageBitmap(file),s=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82))}catch(e){ng(e)}})}// 表示中のプロジェクトID・部位ID・開いている色
 const pal=id=>db.find(d=>d.id===id);
 // パレットにない色をすべての部位から取り除く
-function pPurge(){const ids=new Set(db.map(d=>d.id));let n=0;PJ.forEach(p=>p.parts.forEach(t=>{const b=t.items.length;t.items=t.items.filter(it=>ids.has(it.pid));n+=b-t.items.length}));if(n)pSave();return n}
+function pPurge(){const ids=new Set(db.map(d=>d.id));let n=0;(PB?[...PJ,PB]:PJ).forEach(p=>p.parts.forEach(t=>{const b=t.items.length;t.items=t.items.filter(it=>ids.has(it.pid));n+=b-t.items.length}));if(n)pSave();return n}
 pPurge();
 loadCat().then(c=>{if(!c)return;let n=0;db.forEach(d=>{if(d.rgb)return;const k=nz(d.code);const it=c.find(x=>x.m===d.maker&&x.x&&(x.k===k||codeKeys(x).includes(k)));if(!it)return;
   const v=fromHex(it.x);d.rgb=v;d.hex=hex(v);d.cmyk=cmyk(v);d.catalogHex=hex(v);d.est=!!it.e;n++});if(n){persist();if($('v-pal').classList.contains('on'))renderList();toast(`色未設定の${n}色に推定色を割り当てました`)}});
@@ -746,11 +782,11 @@ function renderPJ(){
   if(!P){PV={p:null,t:null,open:null};
     el.innerHTML=`<div class="card"><h2>プロジェクト</h2><div class="row"><input id="pjNew" placeholder="例：ロボット" style="flex:1"><button class="pri" id="pjAdd">追加</button></div></div>`+
       (PJ.length?`<div class="list">${PJ.map(p=>`<div class="item" data-p="${esc(p.id)}"><div style="display:flex;gap:2px;flex:none;width:52px;flex-wrap:wrap">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div><div style="flex:1"><b>${esc(p.name)}</b><small>部位 ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}</small></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>上で名前を入れて追加してください。</div>`);
-    $('pjAdd').onclick=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}PJ.unshift({id:uid(),name:n,parts:[]});pSave();renderPJ()};
-    el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{PV.p=x.dataset.p;renderPJ();scrollTo(0,0)});return}
+    $('pjAdd').onclick=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const np={id:uid(),name:n,parts:[]};PJ.unshift(np);pWrite();pOpen(np.id);pWrite();renderPJ()};
+    el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{pOpen(x.dataset.p);renderPJ();scrollTo(0,0)});return}
   {
     const placing=PV.place&&PV.place.p===P.id?PV.place:null;
-    el.innerHTML=`<div class="row" style="margin-bottom:10px"><button id="pjBack">← プロジェクト一覧</button></div>
+    el.innerHTML=`<div class="row" style="margin-bottom:10px;justify-content:space-between"><button id="pjBack">← プロジェクト一覧</button><button class="pri" id="pjSave">保存</button></div>
     <div class="card"><label for="pjName">プロジェクト名</label><input id="pjName" value="${esc(P.name)}">
       <div id="pjFigW" style="margin-top:10px"></div>
       <div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px"><span id="pjImgTxt">写真を設定</span><input id="pjImgIn" type="file" accept="image/*" hidden></label></div>
@@ -763,7 +799,8 @@ function renderPJ(){
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>部位一覧（${P.parts.length}）</b><button id="ptListClose" style="min-height:36px">閉じる</button></div>
         ${(P.parts.length?`<div class="list">${P.parts.map(t=>`<div class="item" data-t="${esc(t.id)}"><div style="flex:1"><b>${t.name?esc(t.name):'（名称未設定）'}</b><small>${t.items.length}色${t.pos?'・写真に配置済み':''}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${t.items.map(it=>sw((pal(it.pid)||{}).hex,22)).join('')}</div></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">部位はまだありません。</div>`)}</div>`:'')+
       `<div class="row" style="margin-top:16px"><button id="pjDel" aria-label="プロジェクトを削除" title="プロジェクトを削除">${TRASH}</button></div>`;
-    $('pjBack').onclick=()=>{PV.p=null;PV.place=null;PV.list=false;renderPJ()};
+    $('pjBack').onclick=async()=>{if(!(await pLeave()))return;PV.p=null;PV.place=null;PV.list=false;PB=null;PIMG=null;renderPJ()};
+    $('pjSave').onclick=async()=>{if(await pCommit())toast('保存しました')};
     $('ptListBtn').onclick=()=>{PV.list=!PV.list;renderPJ()};if($('ptListClose'))$('ptListClose').onclick=()=>{PV.list=false;renderPJ()};
     presetBind($('ptNew'),$('ptPre'));
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgTxt').textContent='写真を入れ替える';
@@ -794,14 +831,14 @@ function renderPJ(){
       $('pjFig').onclick=e=>{if(!placing||PZ.moved||e.target.closest('.zoom'))return;const r=$('pjIn').getBoundingClientRect(),pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};if(pos.x<0||pos.x>1||pos.y<0||pos.y>1)return;
         if(placing.t){const t=P.parts.find(t=>t.id===placing.t);if(t)t.pos=pos}else P.parts.push({id:uid(),name:placing.name,items:[],pos});
         PV.place=null;pSave();renderPJ();toast('位置を設定しました')}});
-    $('pjImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await shrink(f);await IDB.put(P.id,d);imgCache[P.id]=d;toast($('pjImgTxt').textContent==='写真を入れ替える'?'写真を入れ替えました（ピンはそのまま）':'写真を設定しました');renderPJ()}catch(err){toast('写真を保存できませんでした')}};
+    $('pjImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await shrink(f);PIMG=d;toast($('pjImgTxt').textContent==='写真を入れ替える'?'写真を入れ替えました（ピンはそのまま）':'写真を設定しました');renderPJ()}catch(err){toast('写真を読み込めませんでした')}};
     if($('plCancel'))$('plCancel').onclick=()=>{PV.place=null;renderPJ()};
     $('pjName').onchange=e=>{const v=e.target.value.trim();if(v){P.name=v;pSave()}};
     $('ptAdd').onclick=()=>{const n=$('ptNew').value.trim();if(!n){toast('部位の名前を入力してください');return}const t={id:uid(),name:n,items:[]};
       const F=$('pjFig');if(F){const W=F.clientWidth,H=F.clientHeight;t.pos={x:Math.min(1,Math.max(0,(W/2-PZ.tx)/PZ.z/W)),y:Math.min(1,Math.max(0,(H/2-PZ.ty)/PZ.z/H))}}
       P.parts.push(t);pSave();renderPJ();toast(t.pos?'写真の中央にピンを追加しました':'部位を追加しました')};
     el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ()});
-    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);pSave();PV.p=null;renderPJ()});
+    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);PB=null;PIMG=null;pWrite();PV.p=null;if(localStorage.getItem('paintLastPJ')===P.id)localStorage.removeItem('paintLastPJ');renderPJ()});
     if(T)partEdit(P,T,$('ptEd'));return}
 }
 function partEdit(P,T,el){
@@ -887,7 +924,7 @@ $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     persist();renderList();toast(`色${n}件・プロジェクト${m}件を読み込みました`)}catch(_){toast('読み込めないファイルです')}
   e.target.value=''};
 
-renderList();
+homeInfo();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
