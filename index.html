@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.45
+  バージョン: v0.46
   改変履歴:
+    v0.46 (2026-12-04) 調色機能（段階3）を追加：目標の色（カメラ・写真・色指定）に近づく塗料の組み合わせ（1〜3色）と比率を提案。同じ種類の塗料どうしで計算。結果は「調色済みカラー」としてパレットに保存でき、部位の色に表示するとレシピも表示
     v0.45 (2026-12-04) パレット一覧の色表示を小さく（色アイコン半分・文字小さく・メーカー名は小さく通常の太さ）
     v0.44 (2026-12-04) 部位の編集：部位名は表示のみとし、ペンのアイコンで編集モード（候補ボタンを表示、OKで確定）。「この部位の色」の表示を小さく。色の一覧のメーカー名を小さく通常の太さに
     v0.43 (2026-12-04) 部位に色を追加する画面：検索欄は虫眼鏡アイコンを押したときだけ表示。色の一覧をメーカーごとの開閉式リストにまとめ、先頭に「調色済みカラー」（今後の調色機能で作った色）を用意
@@ -121,7 +122,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.45</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.46</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -132,7 +133,30 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
   </div>
 </section>
 
-<section id="v-mix"><div class="card"><h2>調色</h2><p class="st">準備中です（段階3で作成します）。</p></div></section>
+<section id="v-mix">
+  <p class="st help">① 目標の色をカメラ・写真・色指定のどれかで決めます。② 使う塗料の条件を選んで「レシピを探す」を押すと、パレットに登録した塗料から近い色になる組み合わせと比率を表示します。比率は「量の割合」です。計算は近似なので、少量で試し塗りしてから調整してください。</p>
+  <div class="card">
+    <h2>① 目標の色</h2>
+    <div class="sw"><div class="chip" id="mxChip" style="background:repeating-linear-gradient(45deg,#ccc 0 6px,#fff 6px 12px)"></div><div class="vals" id="mxVal">未選択</div></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">
+      <button id="mxCam">カメラで読み取る</button>
+      <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px">写真から選ぶ<input id="mxImgIn" type="file" accept="image/*" hidden></label>
+      <label class="btn" style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:15px">色を指定<input id="mxPick" type="color" value="#808080" style="width:28px;height:28px;padding:0;border:0;background:none"></label>
+    </div>
+    <div id="mxPhotoW" hidden style="margin-top:10px"><canvas id="mxCv" style="width:100%;display:block;border-radius:8px;touch-action:manipulation"></canvas><p class="st">写真の目標の色の場所をタップしてください（周りの色を平均して取ります）。</p></div>
+  </div>
+  <div class="card">
+    <h2>② 使う塗料</h2>
+    <label for="mxType">塗料の種類（違う種類どうしは混ぜません）</label>
+    <select id="mxType"></select>
+    <label>混ぜる色の数</label>
+    <div class="opts"><label class="opt"><input type="radio" name="mxN" value="2"><span>2色まで</span></label><label class="opt"><input type="radio" name="mxN" value="3" checked><span>3色まで</span></label></div>
+    <label>推定色の塗料</label><div class="opts"><label class="opt"><input type="checkbox" id="mxEst" checked><span>推定色の塗料も使う</span></label></div>
+    <p class="st" id="mxCnt"></p>
+    <button class="pri" id="mxGo" style="width:100%;font-size:17px" disabled>レシピを探す</button>
+  </div>
+  <div id="mxRes"></div>
+</section>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -150,6 +174,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
     </div>
     <p class="st help">データはこのiPhoneのブラウザ内に保存されます。定期的に書き出してください。</p>
     <p class="st">色カタログ：<a href="https://github.com/Arcturus5404/miniature-paints">miniature-paints</a>（MIT License, © 2022 Rick Fleuren）のデータを使用。値は非公式の近似値です。</p>
+    <p class="st">調色の計算：<a href="https://github.com/rvanwijnen/spectral.js">spectral.js</a>（MIT License, © 2025 Ronald van Wijnen）を使用。</p>
     <p class="st">文字認識：<a href="https://github.com/PaddlePaddle/PaddleOCR">PaddleOCR</a> PP-OCRv4（Apache License 2.0）、<a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web</a>（MIT License）を使用。</p>
   </div>
 </section>
@@ -328,7 +353,7 @@ const VIEWS=['home','pal','reg','pj','mix'];
 async function go(v){if(VIEWS.find(x=>$('v-'+x).classList.contains('on'))==='pj'&&v!=='pj'&&!(await pLeave()))return;
   if(v==='pj'&&!PV.p){const l=localStorage.getItem('paintLastPJ');if(l&&PJ.some(p=>p.id===l))pOpen(l)}show(v)}
 $('helpBtn').onclick=()=>{document.body.classList.toggle('hlp');const on=document.body.classList.contains('hlp');if(on&&![...document.querySelectorAll('.help')].some(x=>x.offsetParent))toast('この画面の説明はありません')};
-function show(v){document.body.classList.remove('hlp');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',v===x));if(v==='home')homeInfo();if(v==='pal')renderList();if(v==='pj')renderPJ();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
+function show(v){document.body.classList.remove('hlp');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',v===x));if(v==='home')homeInfo();if(v==='mix')mxInit();if(v==='pal')renderList();if(v==='pj')renderPJ();if(v==='reg'){requestAnimationFrame(drawSV);loadCat()}window.scrollTo(0,0)}
 
 // ---- 画像・表示（拡大縮小） ----
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -630,7 +655,9 @@ $('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value]
 function step(n){['step0','stepPick','stepBulk','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',bulk:'stepBulk',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
 // ---- カメラで色を読み取る（撮影せずにタップした場所の色を取得） ----
 let camStream=null,camCol=null;
-$('backPhoto').onclick=async()=>{
+let camCb=null;
+$('backPhoto').onclick=()=>camOpen(null);
+async function camOpen(cb){camCb=cb;
   try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
   catch(e){toast('カメラを起動できませんでした（カメラの利用を許可してください）');return}
   $('camV').srcObject=camStream;$('camOv').hidden=false;$('camMk').hidden=true;camCol=null;$('camUse').disabled=true;$('camSw').style.background='';$('camHex').textContent='未選択';
@@ -638,7 +665,7 @@ $('backPhoto').onclick=async()=>{
 };
 function camStop(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;$('camV').srcObject=null;$('camOv').hidden=true}
 $('camClose').onclick=camStop;
-$('camUse').onclick=()=>{if(!camCol)return;photoVal=camCol;setColor(camCol);camStop();toast('カメラの色を取り込みました')};
+$('camUse').onclick=()=>{if(!camCol)return;if(camCb){const f=camCb;camStop();f(camCol);return}photoVal=camCol;setColor(camCol);camStop();toast('カメラの色を取り込みました')};
 $('camV').addEventListener('click',e=>{
   const v=$('camV'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
   const r=v.getBoundingClientRect(),s=Math.max(r.width/vw,r.height/vh),ox=(r.width-vw*s)/2,oy=(r.height-vh*s)/2;
@@ -735,7 +762,7 @@ function renderList(){
   const q=$('q').value.trim().toLowerCase();
   const rows=db.filter(d=>!q||[d.name,d.maker,d.code,d.type,d.finish,d.memo].join(' ').toLowerCase().includes(q));
   if(!rows.length){$('list').innerHTML=`<div class="empty">${db.length?'該当する色がありません':'まだ色が登録されていません。<br>下の「色を登録」から追加してください。'}</div>`;return}
-  const order=[...MAJOR,...OTHERS],g={};rows.forEach(d=>{const k=d.maker||'';(g[k]=g[k]||[]).push(d)});
+  const order=[MIXED,...MAJOR,...OTHERS],g={};rows.forEach(d=>{const k=d.mixed?MIXED:(d.maker||'');(g[k]=g[k]||[]).push(d)});
   const keys=Object.keys(g).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
   $('list').innerHTML=keys.map(k=>{const hid=hideM.has(k)&&!q;return `<button class="mkHead" data-g="${esc(k)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:6px;font-weight:700"><span>${esc(k||'メーカー未設定')}（${g[k].length}）</span><span>${hid?'▶ 表示する':'▼'}</span></button>`+
     (hid?'':g[k].sort((a,b)=>String(a.code).localeCompare(String(b.code),'ja',{numeric:true})).map(d=>`<div class="item" data-id="${esc(d.id)}" style="-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:6px 10px;gap:8px;font-size:13px">${sw(d.hex,26)}
@@ -866,7 +893,7 @@ function partEdit(P,T,el){
     <div style="display:flex;gap:8px;align-items:center;font-size:13px" data-o="${i}">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d):''}${it.label?`<small style="display:block;color:var(--sub);font-size:11px">用途：${esc(it.label)}</small>`:''}</div><span style="font-size:11px">${PV.open===i?'▲':'▼'}</span></div>
     ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex?d.hex.toUpperCase():'未設定')}<br>RGB ${esc(d.rgb?d.rgb.join(', '):'未設定')}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
-      <p class="st">再現レシピ：段階3（調色機能）で表示します。</p>
+      ${d&&d.mixed&&d.recipe?`<div style="margin-top:8px"><b style="font-size:13px">調色レシピ</b>${recipeHTML(d.recipe)}</div>`:""}
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
 `<button class="pri" id="ptPick" style="width:100%;margin-top:12px">色を追加</button>
   <div id="ptPicker" hidden class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center"><b>色を選ぶ</b><button id="ptSrch" aria-label="検索" title="検索" style="width:40px;height:40px;min-height:40px;padding:0">${SEARCH}</button></div><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索" hidden style="margin-top:8px"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
@@ -941,6 +968,41 @@ function pzSetup(placing,P){
   F.addEventListener('pointerup',up);F.addEventListener('pointercancel',up);
   F.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 }
+
+// ---- 調色（段階3）：目標の色に近づく塗料の組み合わせを探す ----
+const MX={t:null,img:null,w:null,res:null};
+const LIQ=/クリア|clear|メタリック|metallic|メタル|metal|パール|pearl|ゴールド|シルバー|gold|silver|偏光/i;
+function recipeHTML(rc){const tot=rc.reduce((a,x)=>a+x.parts,0);return `<div class="list" style="gap:4px;margin-top:4px">${rc.map(x=>{const d=pal(x.pid);return `<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d):'（パレットから削除された色）'}</div><b style="white-space:nowrap">${x.parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(x.parts/tot*100)}%）</small></b></div>`}).join('')}</div>`}
+const mxLevel=d=>d<2?['ほぼ同じ','#2e7d32']:d<5?['近い','#558b2f']:d<10?['やや違う','#ef6c00']:['違う','#c62828'];
+function mxUsable(){const ty=$('mxType').value,est=$('mxEst').checked;
+  return db.filter(d=>d.hex&&!d.mixed&&!(d.finish==='メタリック')&&!LIQ.test(d.name||'')&&(est||!d.est)&&(!ty||d.type===ty))}
+function mxInit(){if(!$('mxType').options.length)$('mxType').innerHTML='<option value="">すべて（同じ種類ごとに計算）</option>'+TYPES.map(t=>`<option>${esc(t)}</option>`).join('');mxCount()}
+function mxCount(){const n=mxUsable().length;$('mxCnt').textContent=`計算に使う塗料：${n}色（メタリック・クリアー系は除外）`;$('mxGo').disabled=!MX.t||n<1}
+function mxSet(rgb,src){MX.t=rgb;const h=hex(rgb);$('mxChip').style.background=h;$('mxVal').innerHTML=`${h.toUpperCase()}<br>RGB ${rgb.join(', ')}<br><small style="color:var(--sub)">${esc(src)}</small>`;$('mxPick').value=h;MX.res=null;$('mxRes').innerHTML='';mxCount()}
+['mxType','mxEst'].forEach(id=>$(id).onchange=mxCount);
+$('mxCam').onclick=()=>camOpen(c=>mxSet(c,'カメラから取得'));
+$('mxPick').oninput=e=>mxSet(fromHex(e.target.value),'色を指定');
+$('mxImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=$('mxCv');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);MX.img=c.getContext('2d').getImageData(0,0,c.width,c.height);$('mxPhotoW').hidden=false;toast('目標の色の場所をタップしてください')}catch(err){toast('写真を読み込めませんでした')}e.target.value=''};
+$('mxCv').onclick=e=>{if(!MX.img)return;const c=$('mxCv'),r=c.getBoundingClientRect(),x=Math.round((e.clientX-r.left)/r.width*c.width),y=Math.round((e.clientY-r.top)/r.height*c.height),rad=Math.max(2,Math.round(c.width/200));
+  let t=[0,0,0],n=0;for(let j=y-rad;j<=y+rad;j++)for(let i=x-rad;i<=x+rad;i++){if(i<0||j<0||i>=c.width||j>=c.height)continue;const o=(j*c.width+i)*4;t[0]+=MX.img.data[o];t[1]+=MX.img.data[o+1];t[2]+=MX.img.data[o+2];n++}
+  if(!n)return;const rgb=t.map(v=>Math.round(v/n));const g=c.getContext('2d');g.putImageData(MX.img,0,0);g.lineWidth=Math.max(3,c.width/150);g.strokeStyle='#fff';g.beginPath();g.arc(x,y,rad*3+6,0,7);g.stroke();g.strokeStyle='#000';g.lineWidth/=2;g.stroke();mxSet(rgb,'写真から取得')};
+$('mxGo').onclick=()=>{const L=mxUsable();if(!MX.t||!L.length)return;const maxN=+document.querySelector('[name=mxN]:checked').value;
+  if(MX.w)MX.w.terminate();MX.w=new Worker('mixer.js');$('mxGo').disabled=true;$('mxRes').innerHTML='<div class="card"><p class="st" id="mxPr">計算中…</p></div>';
+  MX.w.onmessage=e=>{const m=e.data;if(m.progress!=null&&!m.done){if($('mxPr'))$('mxPr').textContent=`計算中… ${Math.round(m.progress*100)}%`;return}
+    if(m.done){MX.res=m.results;MX.w.terminate();MX.w=null;$('mxGo').disabled=false;mxShow()}};
+  MX.w.onerror=()=>{$('mxRes').innerHTML='<div class="card"><p class="st">計算できませんでした</p></div>';$('mxGo').disabled=false};
+  MX.w.postMessage({target:hex(MX.t),maxN,paints:L.map(d=>({id:d.id,hex:d.hex,g:d.type||'未設定'}))})};
+function mxShow(){const R=MX.res||[],th=hex(MX.t);
+  $('mxRes').innerHTML=R.length?R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),rc=r.items.map(x=>({pid:x.id,parts:x.parts}));return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center"><b>候補${i+1}</b><span style="color:${lc};font-weight:700">${lv}</span></div>
+    <div style="display:flex;margin-top:8px;border-radius:10px;overflow:hidden;border:1px solid var(--line)"><div style="flex:1;height:56px;background:${th};display:flex;align-items:flex-end;padding:4px 6px"><small style="background:rgba(255,255,255,.8);color:#000;border-radius:4px;padding:0 4px">目標</small></div><div style="flex:1;height:56px;background:${esc(r.hex)};display:flex;align-items:flex-end;padding:4px 6px"><small style="background:rgba(255,255,255,.8);color:#000;border-radius:4px;padding:0 4px">混色の予想</small></div></div>
+    <p class="st" style="margin:6px 0 0">${r.items.length===1?'混ぜずにそのまま使う':`${r.items.length}色を混ぜる（比率は量の割合）`}・予想色 ${esc(r.hex.toUpperCase())}</p>
+    ${recipeHTML(rc)}
+    <div class="row" style="margin-top:10px"><input data-mxn="${i}" placeholder="名前（例：ボディ用グレー）" style="flex:1"><button data-mxs="${i}">保存</button></div></div>`}).join('')+
+    '<p class="st help">「色の差」の目安：ほぼ同じ＝見分けにくい／近い＝並べると少し違う／やや違う・違う＝調整が必要。予想色は塗料の登録色から計算した近似です。</p>':'<div class="card"><p class="st">候補が見つかりませんでした</p></div>';
+  $('mxRes').querySelectorAll('[data-mxs]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mxs,r=R[i],nm=$('mxRes').querySelector(`[data-mxn="${i}"]`).value.trim()||`調色 ${th.toUpperCase()}`,rgb=fromHex(r.hex),f=pal(r.items[0].id)||{};
+    db.push({id:uid(),maker:'',code:'',name:nm,type:f.type||'',finish:'',memo:'',rgb,hex:hex(rgb),cmyk:cmyk(rgb),mixed:true,targetHex:th,recipe:r.items.map(x=>({pid:x.id,parts:x.parts})),created:new Date().toISOString(),updated:new Date().toISOString()});
+    if(persist()){toast(`「${nm}」を調色済みカラーに保存しました`);b.disabled=true;b.textContent='保存済み'}})}
 
 // ---- バックアップ ----
 $('exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'paint-palette',ver:2,palette:db,projects:PJ},null,1)],{type:'application/json'});
