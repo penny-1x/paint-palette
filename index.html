@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.35
+  バージョン: v0.36
   改変履歴:
+    v0.36 (2026-12-04) 部位の編集パネルから「位置を調整」「部位を削除」を削除。部位名の候補ボタン（ベースカラー等）を編集パネルにも配置（カーソル位置に挿入、ピンの表示も即時更新）
     v0.35 (2026-12-04) ピン操作を変更：1回タッチでは反応しない。長押しで移動可能→放して位置確定。長押しのまま放すとメニュー（編集・削除・複製）。尖りの向きは移動時のみ決め、保存して拡大縮小では変えない
     v0.34 (2026-12-04) 吹き出しの尖りを、吹き出しの真横から横向きに出す形に変更（既定は左向き、右端では右向き）
     v0.33 (2026-12-04) ピンのドラッグ時に指と先端の位置関係を保つように修正。吹き出しの尖りを既定で左側に。写真の右端に寄ると自動で右側に切り替え。部位の編集を画面遷移なしで画面下部のパネルで行うように変更
@@ -108,7 +109,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.35</small></h1></header>
+<header><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.36</small></h1></header>
 
 <section id="v-pj"><div id="pjBody"></div></section>
 
@@ -695,7 +696,7 @@ function renderPJ(){
       <div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px"><span id="pjImgTxt">写真を設定</span><input id="pjImgIn" type="file" accept="image/*" hidden></label></div>
       <label style="margin-top:12px">部位を追加</label>
       <div class="row"><input id="ptNew" placeholder="部位名（例：ボンネット）" style="flex:1"><button class="pri" id="ptAdd">追加</button></div>
-      <div class="opts" id="ptPre" style="margin-top:8px">${['ベースカラー','1影','2影','BL影','1ハイライト','2ハイライト','その他'].map(n=>`<button type="button" data-pre="${n}" style="min-height:40px;border-radius:20px;font-size:14px;padding:0 12px">${n}</button>`).join('')}</div>
+      ${presetHTML('ptPre')}
       ${placing?`<div class="tgt" style="margin-top:8px">写真の上で「${esc(placing.name)}」の位置をタップしてください <button id="plCancel" style="min-height:32px;margin-left:6px">やめる</button></div>`:''}</div>`+
       `<button id="ptListBtn" style="width:100%;margin-top:12px">部位一覧を表示する（${P.parts.length}）</button>`+
       (T?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20"><div id="ptEd"></div></div>`:PV.list?`<div id="ptSheet" style="position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));max-height:55vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);border-radius:14px 14px 0 0;padding:12px 16px;z-index:20">
@@ -704,9 +705,7 @@ function renderPJ(){
       `<div class="row" style="margin-top:16px"><button id="pjDel">このプロジェクトを削除</button></div>`;
     $('pjBack').onclick=()=>{PV.p=null;PV.place=null;PV.list=false;renderPJ()};
     $('ptListBtn').onclick=()=>{PV.list=!PV.list;renderPJ()};if($('ptListClose'))$('ptListClose').onclick=()=>{PV.list=false;renderPJ()};
-    {const inp=$('ptNew');let sel=null;const keep=()=>{sel={s:inp.selectionStart,e:inp.selectionEnd}};['keyup','click','select','input','blur'].forEach(ev=>inp.addEventListener(ev,keep));
-     el.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){inp.focus();return}
-       const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c}}})}
+    presetBind($('ptNew'),$('ptPre'));
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgTxt').textContent='写真を入れ替える';
       $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin${t.side==='r'?' tr':''}" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(${t.side==='r'?'calc(-100% - 21px)':'21px'},-50%)" data-side="${t.side||''}">${sw(c,18)}${t.name?esc(t.name):''}</button>`}).join('')}</div>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
@@ -749,13 +748,10 @@ function partEdit(P,T,el){
   // 部位の編集（画面下部のパネル）
   el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><b>部位の編集</b><button id="ptBack" style="min-height:36px">閉じる</button></div>
   <div><label for="ptName">部位名</label><input id="ptName" value="${esc(T.name)}" placeholder="部位名を入力">
+    ${presetHTML('ptPre2')}
     <label>この部位の色（${T.items.length}色）</label>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${T.items.length?T.items.map(it=>{const d=pal(it.pid);return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;border:1px solid var(--line);border-radius:16px;font-size:13px">${sw(d&&d.hex,22)}<b>${esc(d?ctitle(d):'')}</b></span>`}).join(''):'<span class="st" style="margin:0">まだありません</span>'}</div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px">
-      <button class="pri" id="ptPick">色を追加</button>
-      <button id="ptPos">位置を調整</button>
-      <button id="ptDel">部位を削除</button>
-    </div></div>
+    <button class="pri" id="ptPick" style="width:100%;margin-top:12px">色を追加</button></div>
   <div id="ptPicker" hidden class="card" style="margin-top:10px"><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`+
   (T.items.length?`<div class="list">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:10px">
     <div style="display:flex;gap:10px;align-items:center" data-o="${i}">${sw(d&&d.hex,44)}<div style="flex:1"><b>${esc(d?ctitle(d):'')}</b>${it.label?`<small style="display:block;color:var(--sub)">用途：${esc(it.label)}</small>`:''}</div><span>${PV.open===i?'▲':'▼'}</span></div>
@@ -765,8 +761,8 @@ function partEdit(P,T,el){
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}">この部位から外す</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`)+
 ''; 
   $('ptBack').onclick=()=>{PV.t=null;renderPJ()};
-  $('ptPos').onclick=async()=>{if(!await pjImg(P.id)){toast('先に写真を設定してください');return}PV.place={p:P.id,t:T.id,name:T.name||'（名称未設定）'};PV.t=null;renderPJ()};
-  $('ptName').onchange=e=>{T.name=e.target.value.trim();pSave();renderPJ()};
+  const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin)pin.innerHTML=sw((pal((T.items[0]||{}).pid)||{}).hex,18)+esc(T.name)};
+  $('ptName').addEventListener('input',e=>nameLive(e.target.value));presetBind($('ptName'),$('ptPre2'),nameLive);
   const drawPL=()=>{const q=$('ptQ').value.trim().toLowerCase(),rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
     $('ptPL').innerHTML=rows.length?rows.map(d=>`<div class="item" data-add="${esc(d.id)}">${sw(d.hex,36)}<div style="flex:1"><b>${esc(ctitle(d))}</b></div><span>${T.items.some(it=>it.pid===d.id)?'追加済み':'＋'}</span></div>`).join(''):'<div class="empty">パレットに色がありません</div>';
     $('ptPL').querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{T.items.push({id:uid(),pid:x.dataset.add,label:''});pSave();toast('追加しました');const keep=$('ptQ').value;renderPJ();$('ptPicker').hidden=false;$('ptQ').value=keep;drawPL2()})};
@@ -777,9 +773,14 @@ function partEdit(P,T,el){
   const mv=(i,d)=>{const j=i+d;if(j<0||j>=T.items.length)return;[T.items[i],T.items[j]]=[T.items[j],T.items[i]];PV.open=j;pSave();renderPJ()};
   el.querySelectorAll('[data-up]').forEach(x=>x.onclick=()=>mv(+x.dataset.up,-1));el.querySelectorAll('[data-dn]').forEach(x=>x.onclick=()=>mv(+x.dataset.dn,1));
   el.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{T.items.splice(+x.dataset.rm,1);PV.open=null;pSave();renderPJ()});
-  $('ptDel').onclick=e=>confirm2(e.target,'',()=>{P.parts=P.parts.filter(t=>t!==T);pSave();PV.t=null;renderPJ()});
 }
 
+// ---- 部位名の候補ボタン（カーソル位置に挿入） ----
+const PRESETS=['ベースカラー','1影','2影','BL影','1ハイライト','2ハイライト','その他'];
+const presetHTML=id=>`<div class="opts" id="${id}" style="margin-top:8px">${PRESETS.map(n=>`<button type="button" data-pre="${n}" style="min-height:40px;border-radius:20px;font-size:14px;padding:0 12px">${n}</button>`).join('')}</div>`;
+function presetBind(inp,box,onChange){let sel=null;const keep=()=>{sel={s:inp.selectionStart,e:inp.selectionEnd}};['keyup','click','select','input','blur'].forEach(ev=>inp.addEventListener(ev,keep));
+  box.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){inp.focus();return}
+    const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c};if(onChange)onChange(inp.value)}})}
 // ---- 吹き出しの尖りの左右（既定は左。右端に寄ると右） ----
 function pinSides(only){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=F.clientWidth;
   I.querySelectorAll('.pin').forEach(b=>{let tr;
