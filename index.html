@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.65
+  バージョン: v0.66
   改変履歴:
+    v0.66 (2026-12-05) 配色を「A ライト・すっきり」に変更：淡いグレーの背景、白いカード、紫がかった青のアクセント。グレーの枠線をやめ、面の色の差と薄い影で区切る
     v0.65 (2026-12-05) ピンの挙動をv0.61に戻す（v0.63〜v0.64のボタン用の押した反応・動き・見た目がピンにも効いていたのを除外）。色の登録の入力画面の下部に「戻る」を追加（一つ前の画面に戻る）
     v0.64 (2026-12-05) 操作感の改善（UI Momentsの部品の考え方を参考に独自実装）：下から出るパネルに取っ手を付け、引き下げて閉じる・開閉に動き。メーカー別リストの開閉に動きと回る矢印。？の説明をボタン近くの吹き出しで表示。ボタンを押したときの縮む反応、通知にアイコンと動きを追加
     v0.63 (2026-12-05) 見た目をLinear風に変更（getdesign.mdのLinearの要約を参考）：ほぼ黒の背景、明るいグレーの文字、紫がかった青のアクセント、炭色のカード、細い線、文字間を少し詰める。機能・操作は変更なし。トップの「調色」の「準備中」表示を削除
@@ -75,7 +76,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="調色パレット">
-<meta name="theme-color" content="#010102">
+<meta name="theme-color" content="#eef0f4">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>調色パレット</title>
@@ -138,35 +139,39 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d1f24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-/* ---- Linear風の見た目（v0.63）：getdesign.md の Linear の要約にある色・文字を使用。余白・角丸・影は独自に調整 ---- */
-:root{color-scheme:dark;--bg:#010102;--card:#0f1011;--card2:#17181b;--ink:#f7f8f8;--sub:#8a8f98;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--acc:#5e6ad2}
-body{font-family:"SF Pro Display","SF Pro Text",-apple-system,"Hiragino Sans",sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
-h1{font-size:20px;font-weight:600;letter-spacing:-.03em}h2{font-weight:600;letter-spacing:-.02em}
-header{border-bottom:1px solid var(--line);margin-bottom:6px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
-button:not(.pin),.btn{background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:8px;color:var(--ink);font-weight:500;transition:background .15s,border-color .15s}
-button:not(.pin):active,.btn:active{background:rgba(255,255,255,.09)}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+/* ---- 配色「A ライト・すっきり」（v0.66）：枠線は使わず、面の色の差と薄い影で区切る ---- */
+:root{color-scheme:light;--bg:#eef0f4;--card:#ffffff;--card2:#ffffff;--ink:#1b1f29;--sub:#6b7280;--soft:#e4e7ee;--line:transparent;--line2:#d5d9e2;--acc:#5e6ad2;--sh:0 1px 2px rgba(20,25,40,.06),0 4px 14px rgba(20,25,40,.07)}
+body{font-family:-apple-system,"SF Pro Text","Hiragino Sans",sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+h1{font-size:20px;font-weight:700;letter-spacing:-.02em}h2{font-weight:700;letter-spacing:-.01em}
+header{border:0}
+.card{background:var(--card);border:0;border-radius:14px;box-shadow:var(--sh)}
+button:not(.pin),.btn{background:var(--soft);border:0;border-radius:10px;color:var(--ink);font-weight:600;transition:background .15s,filter .15s}
+button:not(.pin):active,.btn:active{filter:brightness(.94)}
+button.pri{background:var(--acc);color:#fff}
 button.pri:active{background:#4f5ac0}
+.zoom button{background:rgba(0,0,0,.55)!important;color:#fff!important}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-input,select,textarea{background:#08090a;border:1px solid var(--line2);border-radius:8px;color:var(--ink)}
-input::placeholder,textarea::placeholder{color:#62666d}
-label{color:var(--sub);font-weight:500;letter-spacing:0}
-.item{background:var(--card);border:1px solid var(--line);border-radius:10px}
-.opt span{background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:999px}
-.opt input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff}
-nav{background:rgba(1,1,2,.82);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
-nav button{background:none;border:0;color:var(--sub);font-weight:500}
-nav button.on{color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--acc)}
-.home button{background:var(--card);border:1px solid var(--line);border-radius:14px;font-weight:600;letter-spacing:-.02em}
-.home button:active{border-color:var(--acc)}
-.toast{background:#1c1d21;border:1px solid var(--line2);color:var(--ink)}
-.help{}body.hlp .help{background:rgba(94,106,210,.12)!important;border:1px solid rgba(94,106,210,.3)}
-.tgt{background:rgba(94,106,210,.12);border-color:rgba(94,106,210,.4)}
-#askOv,#repOv,#cpOv{background:rgba(0,0,0,.65)!important}
-#askOv .card,#repOv .card,#cpOv .card{background:var(--card2);border-color:var(--line2);box-shadow:0 20px 50px rgba(0,0,0,.6)}
-#ptSheet{background:var(--card2)!important;border-top:1px solid var(--line2)!important}
+input,select,textarea{background:var(--soft);border:0;border-radius:10px;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#9097a6}
+label{color:var(--sub);font-weight:600;letter-spacing:0}
+.item{background:var(--card);border:0;border-radius:12px;box-shadow:var(--sh)}
+.mkHead{background:var(--soft)!important;box-shadow:none}
+.opt span{background:var(--soft);border:0;border-radius:999px}
+.opt input:checked+span{background:var(--acc);color:#fff}
+nav{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:0;box-shadow:0 -1px 0 rgba(20,25,40,.05),0 -4px 16px rgba(20,25,40,.05)}
+nav button:not(.pin){background:none;border:0;color:var(--sub);font-weight:500}
+nav button.on{color:var(--acc);font-weight:700;box-shadow:none}
+.home button{background:var(--card);border:0;border-radius:16px;font-weight:700;box-shadow:var(--sh)}
+.home button[data-go=pj]{background:var(--acc);color:#fff}.home button[data-go=pj] small{color:rgba(255,255,255,.85)}
+.toast{background:#1b1f29;border:0;color:#fff}
+body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
+.tgt{background:rgba(94,106,210,.1);border:0}
+#askOv,#repOv,#cpOv{background:rgba(20,25,40,.45)!important}
+#askOv .card,#repOv .card,#cpOv .card{background:var(--card);box-shadow:0 20px 50px rgba(20,25,40,.25)}
+#ptSheet{background:var(--card)!important;border:0!important;box-shadow:0 -8px 28px rgba(20,25,40,.14)!important}
+.pop{background:var(--card)!important;border:0!important;box-shadow:0 12px 32px rgba(20,25,40,.2)!important}.pop::before{background:var(--card)!important;border:0!important}
 .empty{color:var(--sub)}
+.chip,.cmp i,.catres i{border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 /* ---- 操作感（v0.64） ---- */
 button:not(.pin),.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
 button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
@@ -187,7 +192,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.65</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.66</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -997,7 +1002,7 @@ function pPurge(){const ids=new Set(db.map(d=>d.id));let n=0;(PB?[...PJ,PB]:PJ).
 pPurge();
 loadCat().then(c=>{if(!c)return;let n=0;db.forEach(d=>{if(d.rgb)return;const k=nz(d.code);const it=c.find(x=>x.m===d.maker&&x.x&&(x.k===k||codeKeys(x).includes(k)));if(!it)return;
   const v=fromHex(it.x);d.rgb=v;d.hex=hex(v);d.cmyk=cmyk(v);d.catalogHex=hex(v);d.est=!!it.e;n++});if(n){persist();if($('v-pal').classList.contains('on'))renderList();toast(`色未設定の${n}色に推定色を割り当てました`)}});
-const sw=(hx,s=36)=>`<i style="display:inline-block;width:${s}px;height:${s}px;border-radius:6px;border:1px solid var(--line);flex:none;background:${hx?esc(hx):'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)'}"></i>`;
+const sw=(hx,s=36)=>`<i style="display:inline-block;width:${s}px;height:${s}px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);flex:none;background:${hx?esc(hx):'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)'}"></i>`;
 function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';btn.style.background='var(--acc)';btn.style.color='#fff';btn.style.borderColor='var(--acc)';toast('もう一度押すと削除します');setTimeout(()=>{btn.dataset.c='';btn.style.background=btn.style.color=btn.style.borderColor=''},3000);return}fn()}
 function renderPJ(){
   const el=$('pjBody'),P=PJ.find(p=>p.id===PV.p),T=P&&P.parts.find(t=>t.id===PV.t);
