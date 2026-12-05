@@ -1,5 +1,6 @@
-// 調色パレット 混色計算（Web Worker）  v0.03
+// 調色パレット 混色計算（Web Worker）  v0.04
 // 改変履歴:
+//   v0.04 返す候補を最大12件に（画面で3件ずつ表示）
 //   v0.03 ベースの色（fixed）を必ず含める計算を追加（ベースに加える色と分量の提案用）
 //   v0.02 混ぜるグループは画面側で指定（メーカー単位／選んだメーカーの組み合わせ）
 //   v0.01 初版。目標色に近くなる塗料の組み合わせ（1〜3色）と比率を探す
@@ -99,7 +100,7 @@ self.onmessage = (e) => {
     r.hex = c.toString();
     delete r.lab;
     top.push(r);
-    if (top.length >= 6) break;
+    if (top.length >= 12) break;
   }
   self.postMessage({ done: true, results: top, count: res.length });
   }
