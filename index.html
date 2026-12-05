@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.50
+  バージョン: v0.51
   改変履歴:
+    v0.51 (2026-12-05) 部位の編集に「調色する」ボタンを追加：部位の色（ベース）に加える塗料と分量を、ピンの先の色に近づくように提案。選んだ候補は名前を付けて調色済みカラーとしてパレットに保存し、部位の色に追加
     v0.50 (2026-12-05) プロジェクト：色が空の部位では、ピンの先が指す場所の色を写真から取り出し「この色を探す」を表示。検索範囲（手持ち／全ての塗料）・調色あり／なし・メーカーを選んで候補を表示し、部位に追加できる（未所持の塗料はパレットに登録して追加、調色結果は調色済みカラーとして保存して追加）。カタログの品番が「null」と表示される不具合を修正
     v0.49 (2026-12-05) 調色：写真をタップしたときの印にメーカー名が表示され、メーカーの選択欄が空になる不具合を修正（部品の名前の重複）
     v0.48 (2026-12-05) 調色：「写真から選ぶ」の写真もカメラと同様に写真だけを拡大（画面全体は拡大しない。印の円は大きさが変わらない。＋－全体ボタン付き）
@@ -126,7 +127,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.50</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.51</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -921,10 +922,12 @@ function partEdit(P,T,el){
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       ${d&&d.mixed&&d.recipe?`<div style="margin-top:8px"><b style="font-size:13px">調色レシピ</b>${recipeHTML(d.recipe)}</div>`:""}
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>${T.pos?'<div id="ptFind"></div>':''}`)+
-`<button class="pri" id="ptPick" style="width:100%;margin-top:12px">色を追加</button>
+`<button id="ptMix" style="width:100%;margin-top:12px">調色する</button><div id="ptMixW"></div>
+<button class="pri" id="ptPick" style="width:100%;margin-top:8px">色を追加</button>
   <div id="ptPicker" hidden class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center"><b>色を選ぶ</b><button id="ptSrch" aria-label="検索" title="検索" style="width:40px;height:40px;min-height:40px;padding:0">${SEARCH}</button></div><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索" hidden style="margin-top:8px"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
   $('ptBack').onclick=()=>{PV.t=null;PV.nameEd=null;renderPJ()};
   if($('ptFind'))fdInit(P,T);
+  $('ptMix').onclick=()=>{if(BM.tid===T.id&&BM.open){BM.open=false;bmRender();return}bmInit(P,T)};if(BM.tid===T.id&&BM.open)bmInit(P,T);
   const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin)pin.innerHTML=sw((pal((T.items[0]||{}).pid)||{}).hex,18)+esc(T.name)};
   if($('ptName')){presetBind($('ptName'),$('ptPre2'));
     const ok=()=>{const v=$('ptName').value.trim();if(!v){toast('部位名を入力してください');return}nameLive(v);PV.nameEd=null;renderPJ();toast('部位名を変更しました')};
@@ -1073,8 +1076,8 @@ async function imgColorAt(P,pos){const src=await pjImg(P.id);if(!src)return null
 async function fdInit(P,T){const key=T.id+'|'+T.pos.x.toFixed(4)+','+T.pos.y.toFixed(4)+'|'+P.id;
   if(FD.key!==key){FD.key=key;FD.res=null;FD.open=false;FD.rgb=await imgColorAt(P,T.pos)}FD.P=P;FD.T=T;fdRender()}
 const fdOpt=(name,v,label,cur)=>`<label class="opt"><input type="radio" name="${name}" value="${v}"${cur===v?' checked':''}><span>${label}</span></label>`;
-async function fdPaints(){const own=db.filter(mxOk).map(d=>({id:d.id,hex:d.hex,maker:d.maker||'メーカー未設定',code:d.code,name:d.name,est:d.est,own:true}));
-  if(FD.scope==='own')return own;await loadCat();const have=new Set(own.map(o=>o.maker+'|'+nz(o.code)));
+async function fdPaints(scope=FD.scope){const own=db.filter(mxOk).map(d=>({id:d.id,hex:d.hex,maker:d.maker||'メーカー未設定',code:d.code,name:d.name,est:d.est,own:true}));
+  if(scope==='own')return own;await loadCat();const have=new Set(own.map(o=>o.maker+'|'+nz(o.code)));
   return own.concat((CAT||[]).map((it,i)=>({id:'c'+i,hex:it.x,maker:it.m,code:dispCode(it),name:it.n,est:it.e,own:false,it})).filter(c=>c.hex&&c.it.f!=='メタリック'&&!LIQ.test(c.name||'')&&!have.has(c.maker+'|'+nz(c.code))))}
 async function fdRender(){const el=$('ptFind');if(!el)return;if(!FD.rgb){el.innerHTML='';return}const h=hex(FD.rgb);
   if(!FD.open){el.innerHTML=`<div class="card" style="margin:8px 0 0;padding:10px"><div style="display:flex;gap:10px;align-items:center">${sw(h,36)}<div style="flex:1;font-size:13px"><b>ピンの先の色</b><br>${h.toUpperCase()}</div><button class="pri" id="fdOpen">この色を探す</button></div></div>`;
@@ -1115,6 +1118,53 @@ function fdShow(){const el=$('fdRes');if(!el)return;const R=FD.res||[],th=hex(FD
     db.push({id,maker:'',code:'',name:nm,type:(cs.find(c=>c.own)&&pal(cs.find(c=>c.own).id).type)||TYPE_OF[cs[0].maker]||'',finish:'',memo:'',rgb,hex:hex(rgb),cmyk:cmyk(rgb),mixed:true,targetHex:th,
       recipe:r.items.map((x,k)=>cs[k].own?{pid:x.id,parts:x.parts}:{pid:null,parts:x.parts,cat:{maker:cs[k].maker,code:cs[k].code,name:cs[k].name,hex:cs[k].hex}}),created:now,updated:now});
     if(!persist())return;fdAddToPart(id);toast(`「${nm}」を調色済みカラーに保存して追加しました`)})}
+
+// ---- 部位の「調色する」：ベースの色に加える塗料と分量を提案 ----
+const BM={tid:null,open:false,base:null,tgt:null,tsrc:'',scope:'own',maker:'',n:2,res:null,cands:null,w:null};
+async function bmInit(P,T){if(BM.tid!==T.id){Object.assign(BM,{tid:T.id,base:null,tgt:null,res:null})}BM.open=true;BM.P=P;BM.T=T;
+  if(!BM.tgt&&T.pos){const c=await imgColorAt(P,T.pos);if(c){BM.tgt=c;BM.tsrc='ピンの先の色'}}
+  if(!BM.base||!T.items.some(it=>it.pid===BM.base)){const f=T.items.find(it=>pal(it.pid)&&pal(it.pid).hex);BM.base=f?f.pid:null}bmRender()}
+async function bmRender(){const el=$('ptMixW');if(!el)return;if(!BM.open||BM.tid!==(BM.T&&BM.T.id)){el.innerHTML='';return}const T=BM.T;
+  const bases=T.items.map(it=>pal(it.pid)).filter(d=>d&&d.hex);
+  if(!bases.length){el.innerHTML='<div class="card" style="margin:8px 0 0;padding:10px"><p class="st" style="margin:0">先に「色を追加」でベースにする色を部位に追加してください。</p></div>';return}
+  const L=(await fdPaints(BM.scope)).filter(c=>c.id!==BM.base),mk={};L.forEach(c=>mk[c.maker]=(mk[c.maker]||0)+1);const makers=Object.keys(mk).sort((a,b)=>mk[b]-mk[a]||a.localeCompare(b,'ja'));if(BM.maker&&!mk[BM.maker])BM.maker='';
+  const th=BM.tgt?hex(BM.tgt):'#808080';
+  el.innerHTML=`<div class="card" style="margin:8px 0 0;padding:10px">
+    <div class="row" style="justify-content:space-between;align-items:center"><b>調色する</b><button id="bmClose" style="min-height:36px">閉じる</button></div>
+    <label>目指す色</label><div style="display:flex;gap:10px;align-items:center">${sw(th,36)}<div style="flex:1;font-size:13px">${th.toUpperCase()}<br><small style="color:var(--sub)">${esc(BM.tgt?BM.tsrc:'未選択')}</small></div><label class="btn" style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:14px">変更<input id="bmPick" type="color" value="${th}" style="width:26px;height:26px;padding:0;border:0;background:none"></label></div>
+    <label>ベースの色（部位の色から選ぶ）</label><div class="list" style="gap:4px">${bases.map(d=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0;color:var(--ink)"><input type="radio" name="bmB" value="${esc(d.id)}"${BM.base===d.id?' checked':''} style="width:20px;height:20px;padding:0;margin:0;flex:none">${sw(d.hex,22)}<span style="flex:1;line-height:1.35">${ctHTML(d)}</span></label>`).join('')}</div>
+    <label>加える塗料の範囲</label><div class="opts">${fdOpt('bmS','own','手持ち塗料',BM.scope)}${fdOpt('bmS','all','全ての塗料',BM.scope)}</div>
+    <label>加える色の数</label><div class="opts">${fdOpt('bmN','2','1色',String(BM.n))}${fdOpt('bmN','3','2色まで',String(BM.n))}</div>
+    <label for="bmMk">メーカー</label><select id="bmMk"><option value="">すべてのメーカー</option>${makers.map(k=>`<option value="${esc(k)}"${BM.maker===k?' selected':''}>${esc(k)}（${mk[k]}色）</option>`).join('')}</select>
+    <button class="pri" id="bmGo" style="width:100%;margin-top:10px"${BM.tgt&&BM.base?'':' disabled'}>加える色と分量を提案</button><div id="bmRes"></div></div>`;
+  const clr=()=>{BM.res=null;$('bmRes').innerHTML=''};
+  $('bmClose').onclick=()=>{BM.open=false;bmRender()};
+  $('bmPick').oninput=e=>{BM.tgt=fromHex(e.target.value);BM.tsrc='色を指定';BM.res=null;bmRender()};
+  el.querySelectorAll('[name=bmB]').forEach(x=>x.onchange=()=>{BM.base=x.value;BM.res=null;bmRender()});
+  el.querySelectorAll('[name=bmS]').forEach(x=>x.onchange=()=>{BM.scope=x.value;BM.res=null;bmRender()});
+  el.querySelectorAll('[name=bmN]').forEach(x=>x.onchange=()=>{BM.n=+x.value;clr()});
+  $('bmMk').onchange=e=>{BM.maker=e.target.value;clr()};
+  $('bmGo').onclick=async()=>{const b=pal(BM.base);if(!b||!BM.tgt)return;
+    const C=(await fdPaints(BM.scope)).filter(c=>c.id!==b.id&&(!BM.maker||c.maker===BM.maker));const bc={id:b.id,hex:b.hex,maker:b.maker||'',code:b.code,name:b.name,est:b.est,own:true,base:true};
+    if(!C.length){$('bmRes').innerHTML='<p class="st">加える塗料がありません</p>';return}BM.cands=[bc,...C];
+    if(BM.w)BM.w.terminate();BM.w=new Worker('mixer.js');$('bmGo').disabled=true;$('bmRes').innerHTML='<p class="st">計算中…</p>';
+    BM.w.onmessage=e=>{const m=e.data;if(m.done){BM.res=m.results;BM.w.terminate();BM.w=null;if($('bmGo'))$('bmGo').disabled=false;bmShow()}};
+    BM.w.onerror=()=>{$('bmRes').innerHTML='<p class="st">計算できませんでした</p>';$('bmGo').disabled=false};
+    BM.w.postMessage({target:hex(BM.tgt),maxN:BM.n,fixed:b.id,paints:BM.cands.map(c=>({id:c.id,hex:c.hex,g:'all'}))})};
+  if(BM.res)bmShow()}
+function bmShow(){const el=$('bmRes');if(!el)return;const th=hex(BM.tgt),cf=id=>BM.cands.find(c=>c.id===id);
+  const R=(BM.res||[]).filter(r=>r.items.length>1).concat((BM.res||[]).filter(r=>r.items.length===1));// ベースのみは参考として最後に
+  if(!R.length){el.innerHTML='<p class="st">候補が見つかりませんでした</p>';return}
+  const dflt=`${BM.T.name||'部位'}用 調色`;
+  el.innerHTML=R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),cs=r.items.map(x=>cf(x.id)),tot=r.items.reduce((a,x)=>a+x.parts,0),only=r.items.length===1;
+    return `<div class="card" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><div style="display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--line)"><div style="width:26px;height:26px;background:${th}" title="目指す色"></div><div style="width:26px;height:26px;background:${esc(r.hex)}"></div></div><b style="flex:1;font-size:13px">${only?'参考：ベースのみ':'候補'+(i+1)}</b><span style="color:${lc};font-weight:700;font-size:13px">${lv}</span></div>
+      <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px"><small style="width:34px;flex:none;white-space:nowrap;color:var(--sub);font-size:11px">${k===0?'ベース':'＋追加'}</small>${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${k?fdTag(c):''}</div>${only?'':`<b style="white-space:nowrap">${r.items[k].parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`}</div>`).join('')}</div>
+      ${only?'':`<div class="row" style="margin-top:8px"><input data-bmn="${i}" value="${esc(dflt)}" style="flex:1" aria-label="色の名前"><button class="pri" data-bms="${i}">保存して追加</button></div>`}</div>`}).join('')+'<p class="st" style="margin-top:6px">数字は量の割合です（例：ベース 4 ＋ 加える色 1）。予想色は近似なので、少量で試してから調整してください。</p>';
+  el.querySelectorAll('[data-bms]').forEach(b=>b.onclick=()=>{const i=+b.dataset.bms,r=R[i],cs=r.items.map(x=>cf(x.id)),nm=el.querySelector(`[data-bmn="${i}"]`).value.trim()||dflt;
+    const rgb=fromHex(r.hex),now=new Date().toISOString(),id=uid(),base=pal(cs[0].id)||{};
+    db.push({id,maker:'',code:'',name:nm,type:base.type||'',finish:'',memo:'',rgb,hex:hex(rgb),cmyk:cmyk(rgb),mixed:true,targetHex:th,
+      recipe:r.items.map((x,k)=>cs[k].own?{pid:x.id,parts:x.parts}:{pid:null,parts:x.parts,cat:{maker:cs[k].maker,code:cs[k].code,name:cs[k].name,hex:cs[k].hex}}),created:now,updated:now});
+    if(!persist())return;BM.T.items.push({id:uid(),pid:id,label:''});pSave();BM.open=false;BM.res=null;renderPJ();toast(`「${nm}」をパレットに保存し、部位の色に追加しました`)})}
 
 // ---- バックアップ ----
 $('exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'paint-palette',ver:2,palette:db,projects:PJ},null,1)],{type:'application/json'});

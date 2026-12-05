@@ -1,5 +1,6 @@
-// 調色パレット 混色計算（Web Worker）  v0.02
+// 調色パレット 混色計算（Web Worker）  v0.03
 // 改変履歴:
+//   v0.03 ベースの色（fixed）を必ず含める計算を追加（ベースに加える色と分量の提案用）
 //   v0.02 混ぜるグループは画面側で指定（メーカー単位／選んだメーカーの組み合わせ）
 //   v0.01 初版。目標色に近くなる塗料の組み合わせ（1〜3色）と比率を探す
 //
@@ -30,13 +31,28 @@ function ratios(n, max) {
 const R2 = ratios(2, 10), R3 = ratios(3, 6);
 
 self.onmessage = (e) => {
-  const { target, paints, maxN } = e.data; // paints: [{id, hex, g(混ぜられるグループ)}]
+  const { target, paints, maxN, fixed } = e.data; // fixed: 必ず含める塗料のid（ベースの色） // paints: [{id, hex, g(混ぜられるグループ)}]
   const T = new S.Color(target).OKLab;
   const P = paints.map((p) => { const c = new S.Color(p.hex); return { ...p, c, lab: c.OKLab, d: dE(c.OKLab, T) }; });
   const res = [];
   const add = (items, lab) => { res.push({ items, hex: null, lab, d: dE(lab, T) }); };
   const mixLab = (cs, rs) => S.mix(...cs.map((c, i) => [c, rs[i]])).OKLab;
 
+  if (fixed) {
+    // ベースの色＋加える色（1〜2色）。ベースだけの場合も比較用に入れる
+    const F = P.find((p) => p.id === fixed), O = P.filter((p) => p.id !== fixed);
+    add([{ id: F.id, parts: 1 }], F.lab);
+    O.forEach((p) => R2.forEach((r) => add([{ id: F.id, parts: r[0] }, { id: p.id, parts: r[1] }], mixLab([F.c, p.c], r))));
+    if (maxN >= 3) {
+      // 2色加える場合は、1色加えた結果の良い色から候補を絞る
+      const best = new Map();
+      res.forEach((r) => { if (r.items.length === 2) { const k = r.items[1].id; if (!best.has(k) || best.get(k) > r.d) best.set(k, r.d); } });
+      const C = [...best.entries()].sort((a, b) => a[1] - b[1]).slice(0, 12).map(([id]) => P.find((p) => p.id === id));
+      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++)
+        for (const r of R3) add([{ id: F.id, parts: r[0] }, { id: C[i].id, parts: r[1] }, { id: C[j].id, parts: r[2] }], mixLab([F.c, C[i].c, C[j].c], r));
+    }
+    return finish();
+  }
   // 1色：そのまま
   P.forEach((p) => add([{ id: p.id, parts: 1 }], p.lab));
 
@@ -68,6 +84,8 @@ self.onmessage = (e) => {
     self.postMessage({ progress: ++done / total });
   }
 
+  finish();
+  function finish() {
   // 並べ替え：色の差が小さい順。色数が多いものは少し不利に（同程度なら少ない色数を優先）
   res.forEach((r) => (r.score = r.d + (r.items.length - 1) * 1.0));
   res.sort((a, b) => a.score - b.score);
@@ -84,4 +102,5 @@ self.onmessage = (e) => {
     if (top.length >= 6) break;
   }
   self.postMessage({ done: true, results: top, count: res.length });
+  }
 };
