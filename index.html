@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.56
+  バージョン: v0.57
   改変履歴:
+    v0.57 (2026-12-05) 色がない部位の表示を「ピンの色」「色を探す」「調色」の横1列に変更（文字も変更）
     v0.56 (2026-12-05) 部位の編集：見出し「部位の編集」を削除。「部位名」を「ピン名」に変更し、名前を同じ行の右に表示。色がない部位で「この色を探す」「調色する」を押すと2つのボタンと各パネルの「閉じる」を隠し、「やり直す」を表示（押すと2つのボタンに戻る）
     v0.55 (2026-12-05) 写真の長押しで作るピンの部位名に「プロジェクト名＋番号」を自動で入力（番号は同じ形の名前の最大値＋1）
     v0.54 (2026-12-05) 部位の編集：上部の「閉じる」を削除し、下部に「調色する／色を追加／閉じる」を横に並べて配置
@@ -132,7 +133,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.56</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.57</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -1098,8 +1099,7 @@ async function fdPaints(scope=FD.scope){const own=db.filter(mxOk).map(d=>({id:d.
 async function fdRender(){const el=$('ptFind');if(!el)return;if(!FD.rgb){el.innerHTML='';return}const h=hex(FD.rgb);
   // ピンの先の色。「この色を探す」「調色する」のどちらかを開くと2つのボタンを隠して「やり直す」を表示
   const bmOn=BM.open&&BM.tid===FD.T.id,busy=FD.open||bmOn;
-  const head=`<div class="card" style="margin:8px 0 0;padding:10px"><div style="display:flex;gap:10px;align-items:center">${sw(h,36)}<div style="flex:1;font-size:13px"><b>ピンの先の色</b>${busy?`（${FD.open?'この色を探す':'調色する'}）`:''}<br>${h.toUpperCase()}</div>${busy?'<button id="fdRedo" style="min-height:40px">やり直す</button>':''}</div>
-    ${busy?'':'<div class="row" style="margin-top:8px;gap:8px"><button class="pri" id="fdOpen" style="flex:1">この色を探す</button><button class="pri" id="fdMix" style="flex:1">調色する</button></div>'}`;
+  const head=`<div class="card" style="margin:8px 0 0;padding:10px"><div style="display:flex;gap:8px;align-items:center">${sw(h,36)}<div style="flex:1;min-width:0;font-size:13px;line-height:1.35"><b>ピンの色</b>${busy?`（${FD.open?'色を探す':'調色'}）`:''}<br>${h.toUpperCase()}</div>${busy?'<button id="fdRedo" style="min-height:40px;white-space:nowrap">やり直す</button>':'<button class="pri" id="fdOpen" style="min-height:40px;white-space:nowrap;padding:0 12px">色を探す</button><button class="pri" id="fdMix" style="min-height:40px;white-space:nowrap;padding:0 12px">調色</button>'}</div>`;
   const bindHead=()=>{if($('fdOpen'))$('fdOpen').onclick=()=>{BM.open=false;bmRender();FD.open=true;fdRender()};if($('fdMix'))$('fdMix').onclick=()=>bmInit(FD.P,FD.T);
     if($('fdRedo'))$('fdRedo').onclick=()=>{FD.open=false;FD.res=null;BM.open=false;BM.res=null;bmRender();fdRender()}};
   if(!FD.open){el.innerHTML=head+'</div>';bindHead();return}
@@ -1129,7 +1129,7 @@ function fdShow(){const el=$('fdRes');if(!el)return;const R=FD.res||[],th=hex(FD
   if(!R.length){el.innerHTML='<p class="st">候補が見つかりませんでした</p>';return}
   el.innerHTML=R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),cs=r.items.map(x=>cf(x.id)),tot=r.items.reduce((a,x)=>a+x.parts,0);
     const ttl=r.items.length===1?'':`<p class="st" style="margin:4px 0 0">${r.items.length}色を混ぜる（比率は量の割合）・予想色 ${esc(r.hex.toUpperCase())}</p>`;
-    return `<div class="card" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><div style="display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--line)"><div style="width:26px;height:26px;background:${th}" title="ピンの先の色"></div><div style="width:26px;height:26px;background:${esc(r.hex)}"></div></div><b style="flex:1;font-size:13px">候補${i+1}</b><span style="color:${lc};font-weight:700;font-size:13px">${lv}</span></div>${ttl}
+    return `<div class="card" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><div style="display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--line)"><div style="width:26px;height:26px;background:${th}" title="ピンの色"></div><div style="width:26px;height:26px;background:${esc(r.hex)}"></div></div><b style="flex:1;font-size:13px">候補${i+1}</b><span style="color:${lc};font-weight:700;font-size:13px">${lv}</span></div>${ttl}
       <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${fdTag(c)}</div>${r.items.length>1?`<b style="white-space:nowrap">${r.items[k].parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`:''}</div>`).join('')}</div>
       <button data-fda="${i}" style="width:100%;margin-top:8px">${r.items.length===1?(cs[0].own?'この部位に追加':'パレットに登録して追加'):'調色済みカラーとして保存して追加'}</button></div>`}).join('');
   el.querySelectorAll('[data-fda]').forEach(b=>b.onclick=()=>{const r=R[+b.dataset.fda],cs=r.items.map(x=>cf(x.id));
@@ -1142,7 +1142,7 @@ function fdShow(){const el=$('fdRes');if(!el)return;const R=FD.res||[],th=hex(FD
 // ---- 部位の「調色する」：ベースの色に加える塗料と分量を提案 ----
 const BM={tid:null,open:false,base:null,tgt:null,tsrc:'',scope:'own',maker:'',n:2,res:null,cands:null,w:null};
 async function bmInit(P,T){if(BM.tid!==T.id){Object.assign(BM,{tid:T.id,base:null,tgt:null,res:null,n:T.items.length?2:3})}BM.open=true;if(FD.T===T){FD.open=false;fdRender()}BM.P=P;BM.T=T;
-  if(!BM.tgt&&T.pos){const c=await imgColorAt(P,T.pos);if(c){BM.tgt=c;BM.tsrc='ピンの先の色'}}
+  if(!BM.tgt&&T.pos){const c=await imgColorAt(P,T.pos);if(c){BM.tgt=c;BM.tsrc='ピンの色'}}
   if(!BM.base||!T.items.some(it=>it.pid===BM.base)){const f=T.items.find(it=>pal(it.pid)&&pal(it.pid).hex);BM.base=f?f.pid:null}bmRender()}
 async function bmRender(){const el=$('ptMixW');if(!el)return;if(!BM.open||BM.tid!==(BM.T&&BM.T.id)){el.innerHTML='';return}const T=BM.T;
   const bases=T.items.map(it=>pal(it.pid)).filter(d=>d&&d.hex);
