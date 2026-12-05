@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.66
+  バージョン: v0.67
   改変履歴:
+    v0.67 (2026-12-05) プロジェクト画面の上部に、アクセント色の帯のヘッダー（左に「プロジェクト名」、白い縦線、右にプロジェクト名）を追加。名前はヘッダーの中でそのまま編集できる
     v0.66 (2026-12-05) 配色を「A ライト・すっきり」に変更：淡いグレーの背景、白いカード、紫がかった青のアクセント。グレーの枠線をやめ、面の色の差と薄い影で区切る
     v0.65 (2026-12-05) ピンの挙動をv0.61に戻す（v0.63〜v0.64のボタン用の押した反応・動き・見た目がピンにも効いていたのを除外）。色の登録の入力画面の下部に「戻る」を追加（一つ前の画面に戻る）
     v0.64 (2026-12-05) 操作感の改善（UI Momentsの部品の考え方を参考に独自実装）：下から出るパネルに取っ手を付け、引き下げて閉じる・開閉に動き。メーカー別リストの開閉に動きと回る矢印。？の説明をボタン近くの吹き出しで表示。ボタンを押したときの縮む反応、通知にアイコンと動きを追加
@@ -172,6 +173,12 @@ body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
 .pop{background:var(--card)!important;border:0!important;box-shadow:0 12px 32px rgba(20,25,40,.2)!important}.pop::before{background:var(--card)!important;border:0!important}
 .empty{color:var(--sub)}
 .chip,.cmp i,.catres i{border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+/* ---- プロジェクト画面のヘッダー（v0.67） ---- */
+.pjHead{display:flex;align-items:center;gap:12px;margin:-8px -16px 12px;padding:12px 16px;background:var(--acc);color:#fff;min-height:64px}
+.pjHead label{margin:0;color:rgba(255,255,255,.9);font-size:12px;font-weight:600;white-space:nowrap;flex:none}
+.pjHead i{display:block;width:3px;align-self:stretch;margin:-2px 0;border-radius:2px;background:#fff;flex:none}
+.pjHead input{flex:1;background:transparent;border:0;padding:4px 0;color:#fff;font-size:20px;font-weight:700;letter-spacing:-.01em;border-radius:0}
+.pjHead input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 rgba(255,255,255,.7)}
 /* ---- 操作感（v0.64） ---- */
 button:not(.pin),.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
 button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
@@ -192,7 +199,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.66</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.67</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -1016,8 +1023,9 @@ function renderPJ(){
     pjListBind();return}
   {
     const placing=PV.place&&PV.place.p===P.id?PV.place:null;
-    el.innerHTML=`<div class="row" style="margin-bottom:10px;justify-content:space-between"><button id="pjBack">← プロジェクト一覧</button><button class="pri" id="pjSave">保存</button></div>
-    <div class="card"><label for="pjName">プロジェクト名</label><input id="pjName" value="${esc(P.name)}">
+    el.innerHTML=`<div class="pjHead"><label for="pjName">プロジェクト名</label><i aria-hidden="true"></i><input id="pjName" value="${esc(P.name)}" aria-label="プロジェクト名" enterkeyhint="done"></div>
+    <div class="row" style="margin-bottom:10px;justify-content:space-between"><button id="pjBack">← プロジェクト一覧</button><button class="pri" id="pjSave">保存</button></div>
+    <div class="card">
       <div id="pjFigW" style="margin-top:10px"></div>
       <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center"><label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:15px"><span id="pjImgTxt">写真を設定</span><input id="pjImgIn" type="file" accept="image/*" hidden></label><button id="pjHelp" aria-label="使い方" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700">？</button></div>
       ${placing?`<div class="tgt" style="margin-top:8px">写真の上で「${esc(placing.name)}」の位置をタップしてください <button id="plCancel" style="min-height:32px;margin-left:6px">やめる</button></div>`:''}</div>`+
@@ -1070,7 +1078,7 @@ function renderPJ(){
     $('pjImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await shrink(f);PIMG=d;toast($('pjImgTxt').textContent==='写真を入れ替える'?'写真を入れ替えました（ピンはそのまま）':'写真を設定しました');renderPJ()}catch(err){toast('写真を読み込めませんでした')}};
     if($('plCancel'))$('plCancel').onclick=()=>{PV.place=null;renderPJ()};
     sheetBind(T?'e'+T.id:PV.list?'l':null);
-    $('pjName').onchange=e=>{const v=e.target.value.trim();if(v){P.name=v;pSave()}};
+    $('pjName').onchange=e=>{const v=e.target.value.trim();if(v){P.name=v;pSave()}else e.target.value=P.name};$('pjName').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
     $('pjHelp').onclick=()=>showPop($('pjHelp'),'<p><b>使い方</b></p><p>1. 画像を追加<br>2. ピンを追加したい場所を長押しして、ピンを追加する<br>3. ピンに色を登録する</p>');
     el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ()});
     $('pjDel').onclick=e=>confirm2(e.target,'',()=>pjDelete(P));
