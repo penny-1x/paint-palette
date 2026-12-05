@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.62
+  バージョン: v0.63
   改変履歴:
+    v0.63 (2026-12-05) 見た目をLinear風に変更（getdesign.mdのLinearの要約を参考）：ほぼ黒の背景、明るいグレーの文字、紫がかった青のアクセント、炭色のカード、細い線、文字間を少し詰める。機能・操作は変更なし。トップの「調色」の「準備中」表示を削除
     v0.62 (2026-12-05) プロジェクト一覧：写真のサムネイルを表示。ペンのアイコンでプロジェクト名を編集。1回押しで開く、長押しして放すと「編集・削除」メニュー、長押ししてドラッグで並べ替え
     v0.61 (2026-12-05) 色が登録されていないピンには色チップを表示しない。色の調整をアプリ内の画面（色の範囲・色相・HEX、元の色と新しい色の比較）に変更し、「OK」で確定・「キャンセル」で取り消し（ピンの色・目指す色・調色画面の「色を指定」）
     v0.60 (2026-12-05) プロジェクト画面：「部位を追加」の入力欄・候補・追加ボタンを削除し、❔アイコン（使い方の3手順を表示）を配置
@@ -72,7 +73,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="調色パレット">
-<meta name="theme-color" content="#1d1f24">
+<meta name="theme-color" content="#010102">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>調色パレット</title>
@@ -135,17 +136,46 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d1f24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---- Linear風の見た目（v0.63）：getdesign.md の Linear の要約にある色・文字を使用。余白・角丸・影は独自に調整 ---- */
+:root{color-scheme:dark;--bg:#010102;--card:#0f1011;--card2:#17181b;--ink:#f7f8f8;--sub:#8a8f98;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--acc:#5e6ad2}
+body{font-family:"SF Pro Display","SF Pro Text",-apple-system,"Hiragino Sans",sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+h1{font-size:20px;font-weight:600;letter-spacing:-.03em}h2{font-weight:600;letter-spacing:-.02em}
+header{border-bottom:1px solid var(--line);margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+button,.btn{background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:8px;color:var(--ink);font-weight:500;transition:background .15s,border-color .15s}
+button:active,.btn:active{background:rgba(255,255,255,.09)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.pri:active{background:#4f5ac0}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input,select,textarea{background:#08090a;border:1px solid var(--line2);border-radius:8px;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#62666d}
+label{color:var(--sub);font-weight:500;letter-spacing:0}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.opt span{background:rgba(255,255,255,.03);border:1px solid var(--line2);border-radius:999px}
+.opt input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff}
+nav{background:rgba(1,1,2,.82);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+nav button{background:none;border:0;color:var(--sub);font-weight:500}
+nav button.on{color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--acc)}
+.home button{background:var(--card);border:1px solid var(--line);border-radius:14px;font-weight:600;letter-spacing:-.02em}
+.home button:active{border-color:var(--acc)}
+.toast{background:#1c1d21;border:1px solid var(--line2);color:var(--ink)}
+.help{}body.hlp .help{background:rgba(94,106,210,.12)!important;border:1px solid rgba(94,106,210,.3)}
+.tgt{background:rgba(94,106,210,.12);border-color:rgba(94,106,210,.4)}
+#askOv,#repOv,#cpOv{background:rgba(0,0,0,.65)!important}
+#askOv .card,#repOv .card,#cpOv .card{background:var(--card2);border-color:var(--line2);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+#ptSheet{background:var(--card2)!important;border-top:1px solid var(--line2)!important}
+.empty{color:var(--sub)}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.62</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.63</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
   <div class="home">
     <button data-go="pj">プロジェクト<small id="homePJ"></small></button>
     <button data-go="reg">色の登録</button>
-    <button data-go="mix">調色<small>準備中</small></button>
+    <button data-go="mix">調色</button>
   </div>
 </section>
 
