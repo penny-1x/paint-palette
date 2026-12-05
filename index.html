@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.64
+  バージョン: v0.65
   改変履歴:
+    v0.65 (2026-12-05) ピンの挙動をv0.61に戻す（v0.63〜v0.64のボタン用の押した反応・動き・見た目がピンにも効いていたのを除外）。色の登録の入力画面の下部に「戻る」を追加（一つ前の画面に戻る）
     v0.64 (2026-12-05) 操作感の改善（UI Momentsの部品の考え方を参考に独自実装）：下から出るパネルに取っ手を付け、引き下げて閉じる・開閉に動き。メーカー別リストの開閉に動きと回る矢印。？の説明をボタン近くの吹き出しで表示。ボタンを押したときの縮む反応、通知にアイコンと動きを追加
     v0.63 (2026-12-05) 見た目をLinear風に変更（getdesign.mdのLinearの要約を参考）：ほぼ黒の背景、明るいグレーの文字、紫がかった青のアクセント、炭色のカード、細い線、文字間を少し詰める。機能・操作は変更なし。トップの「調色」の「準備中」表示を削除
     v0.62 (2026-12-05) プロジェクト一覧：写真のサムネイルを表示。ペンのアイコンでプロジェクト名を編集。1回押しで開く、長押しして放すと「編集・削除」メニュー、長押ししてドラッグで並べ替え
@@ -143,8 +144,8 @@ body{font-family:"SF Pro Display","SF Pro Text",-apple-system,"Hiragino Sans",sa
 h1{font-size:20px;font-weight:600;letter-spacing:-.03em}h2{font-weight:600;letter-spacing:-.02em}
 header{border-bottom:1px solid var(--line);margin-bottom:6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
-button,.btn{background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:8px;color:var(--ink);font-weight:500;transition:background .15s,border-color .15s}
-button:active,.btn:active{background:rgba(255,255,255,.09)}
+button:not(.pin),.btn{background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:8px;color:var(--ink);font-weight:500;transition:background .15s,border-color .15s}
+button:not(.pin):active,.btn:active{background:rgba(255,255,255,.09)}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 button.pri:active{background:#4f5ac0}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -167,8 +168,8 @@ nav button.on{color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--ac
 #ptSheet{background:var(--card2)!important;border-top:1px solid var(--line2)!important}
 .empty{color:var(--sub)}
 /* ---- 操作感（v0.64） ---- */
-button,.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
-button:active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
+button:not(.pin),.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
+button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
 .chev{display:inline-flex;transition:transform .22s ease;color:var(--sub)}.chev.open{transform:rotate(180deg)}
 .accBody{display:grid;gap:8px}.accIn{animation:accIn .25s ease}
 @keyframes accIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
@@ -186,7 +187,7 @@ button:active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.64</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.65</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -352,6 +353,7 @@ button:active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
     <div class="row" style="margin-top:14px">
       <button class="pri" id="save">パレットに保存</button>
       <button id="clear">新規</button>
+      <button id="regBack">戻る</button>
       <button id="del" hidden aria-label="削除" title="削除"></button>
     </div>
   </div>
@@ -645,6 +647,10 @@ function sheetBind(key){const sh=$('ptSheet');if(!sh){sheetKey=null;return}if(ke
   const up=()=>{if(y0==null)return;y0=null;sh.style.transition='';if(dy>80)sheetClose();else sh.style.transform=''};
   g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)}
 
+// 「戻る」：色の登録の中の一つ前の画面へ。編集で開いた場合は開く前の画面へ
+$('regBack').onclick=()=>{if(editId&&REGFROM){const f=REGFROM;REGFROM=null;resetForm();go(f);return}
+  if(STEPH.length){step(STEPH.pop(),true);return}resetForm()};
+
 // ---- サムネイル ----
 function thumb(){
   if(!(orig&&pickPt))return'';
@@ -799,7 +805,9 @@ async function autoCat(texts){const c=await loadCat();if(!c||catItem)return;cons
 $('fCode').addEventListener('change',()=>{if(!catItem)autoCat([$('fCode').value])});
 
 // ---- 登録の2画面 ----
-function step(n){['step0','stepPick','stepBulk','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',bulk:'stepBulk',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
+// 色の登録の画面の移動を記録（「戻る」用）
+let STEPH=[],STEPC=0,REGFROM=null;
+function step(n,back){if(!back&&n!==STEPC)STEPH.push(STEPC);STEPC=n;if(n===0){STEPH=[]}['step0','stepPick','stepBulk','step1','step2'].forEach(id=>$(id).hidden=id!==({0:'step0',pick:'stepPick',bulk:'stepBulk',1:'step1',2:'step2'}[n]));window.scrollTo(0,0);if(n===2)requestAnimationFrame(drawSV);else if(n===1)requestAnimationFrame(()=>sizeCanvas(false))}
 // ---- カメラで色を読み取る（撮影せずにタップした場所の色を取得） ----
 let camStream=null,camCol=null;
 let camCb=null;
@@ -880,7 +888,7 @@ $('pkMaker').onchange=()=>{const m=$('pkMaker').value;
   $('pkCode').innerHTML=m?'<option value="">選んでください</option>'+pkList.map((it,i)=>`<option value="${i}">${esc(dispCode(it))}　${esc(it.n)}${!it.x?'（色データなし）':it.e?'（推定色）':''}</option>`).join(''):'<option value="">先にメーカー・ブランドを選んでください</option>';
   $('pkSt').textContent=m?`${pkList.length}色から品番を選んでください。`:''};
 $('pkCode').onchange=()=>{const v=$('pkCode').value;if(v==='')return;const it=pkList[+v];
-  resetForm();setMaker(it.m,true);applyCat(it);step(2);
+  resetForm();setMaker(it.m,true);applyCat(it);STEPH=[0];STEPC='pick';step(2);
   const A=$('autoSt');A.hidden=false;A.textContent=`カタログから自動入力しました：${dispCode(it)} ${it.n}（${it.m}）。内容を確認して保存してください。`+(!it.x?' この色は色データがないため、カラーチャートで色を設定するか、「カメラで色を読み取る」で色を取得してください。':it.e?' 色は色名からの推定色です。カラーチャートなどで調整してください。':'')};
 $('skipPhoto').onclick=()=>{step(2);$('autoSt').hidden=true};
 $('goReg').onclick=async()=>{
@@ -914,8 +922,8 @@ function resetForm(){editId=null;rgb=null;orig=null;pickPt=whitePt=ocrRect=null;
   $('cvw').hidden=true;$('modes').hidden=true;$('modes2').hidden=true;$('rotRow').hidden=true;base=baseFull=null;$('ocr').disabled=true;$('ocrChips').innerHTML='';delete $('ocrChips').dataset.raw;
   $('chip').style.background='';$('vals').textContent='未取得';$('del').hidden=true;$('regTitle').textContent='1. 塗料を撮影'}
 $('clear').onclick=resetForm;
-function edit(id){const r=db.find(d=>d.id===id);if(!r)return;resetForm();editId=id;
-  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');catVal=r.catalogHex?fromHex(r.catalogHex):null;photoVal=r.photoHex?fromHex(r.photoHex):null;if(r.rgb)setColor(r.rgb);else updCmp();$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';show('reg');step(2)}
+function edit(id){const r=db.find(d=>d.id===id);if(!r)return;const from=VIEWS.find(x=>$('v-'+x).classList.contains('on'));resetForm();editId=id;
+  for(const k in F)$(F[k]).value=r[k]||'';setMaker(r.maker||'');setType(r.type||'');setFinish(r.finish||'');catVal=r.catalogHex?fromHex(r.catalogHex):null;photoVal=r.photoHex?fromHex(r.photoHex):null;if(r.rgb)setColor(r.rgb);else updCmp();$('del').hidden=false;$('regTitle').textContent='1. 塗料を撮影（撮り直す場合のみ）';REGFROM=from&&from!=='reg'?from:'pal';show('reg');STEPH=[];step(2,true)}
 $('del').innerHTML=TRASH;
 $('del').onclick=()=>confirm2($('del'),'',()=>{
   db=db.filter(d=>d.id!==editId);persist();pPurge();toast('削除しました');resetForm();show('pal')});
