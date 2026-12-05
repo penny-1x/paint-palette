@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.53
+  バージョン: v0.54
   改変履歴:
+    v0.54 (2026-12-05) 部位の編集：上部の「閉じる」を削除し、下部に「調色する／色を追加／閉じる」を横に並べて配置
     v0.53 (2026-12-05) 写真の空き場所を長押しして指を放すと、その場所の色と「ピンを追加する／やり直す」を表示。追加したピンは色を取り出した状態で作成。色がまだない部位では「この色を探す」「調色する」を並べて表示し、「色を追加」は非表示。ベースの色がない場合の「調色する」は塗料を組み合わせて作る提案
     v0.52 (2026-12-05) 「調色する」で保存するときに「部位の色を置き換えますか？」を表示。置き換える（ベースの色を調色した色に交換）／部位に追加する／パレットに保存のみ／キャンセルから選択
     v0.51 (2026-12-05) 部位の編集に「調色する」ボタンを追加：部位の色（ベース）に加える塗料と分量を、ピンの先の色に近づくように提案。選んだ候補は名前を付けて調色済みカラーとしてパレットに保存し、部位の色に追加
@@ -129,7 +130,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.53</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.54</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -924,7 +925,7 @@ function renderPJ(){
 }
 function partEdit(P,T,el){
   // 部位の編集（画面下部のパネル）
-  el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><b>部位の編集</b><button id="ptBack" style="min-height:36px">閉じる</button></div>
+  el.innerHTML=`<div style="margin-bottom:4px"><b>部位の編集</b></div>
   <div><label for="ptName">部位名</label>${(!T.name||PV.nameEd===T.id)?`<div class="row"><input id="ptName" value="${esc(T.name)}" placeholder="部位名を入力" style="flex:1"><button class="pri" id="ptNameOk">OK</button></div>
     ${presetHTML('ptPre2')}`:`<div class="row" style="align-items:center;min-height:44px"><b style="flex:1;font-size:17px">${esc(T.name)}</b><button id="ptNameEd" aria-label="部位名を編集" title="部位名を編集" style="width:40px;height:40px;min-height:40px;padding:0">${PEN}</button></div>`}
     <label>この部位の色（${T.items.length}色）</label>
@@ -935,8 +936,7 @@ function partEdit(P,T,el){
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       ${d&&d.mixed&&d.recipe?`<div style="margin-top:8px"><b style="font-size:13px">調色レシピ</b>${recipeHTML(d.recipe)}</div>`:""}
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色を部位から削除" title="この色を部位から削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:(T.pos?'<div id="ptFind"></div>':`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`))+
-`${T.items.length||!T.pos?'<button id="ptMix" style="width:100%;margin-top:12px">調色する</button>':''}<div id="ptMixW"></div>
-<button class="pri" id="ptPick" style="width:100%;margin-top:8px"${!T.items.length&&T.pos?' hidden':''}>色を追加</button>
+`<div class="row" style="margin-top:12px;gap:8px">${T.items.length||!T.pos?'<button id="ptMix" style="flex:1;padding:0 6px">調色する</button><button class="pri" id="ptPick" style="flex:1;padding:0 6px">色を追加</button>':''}<button id="ptBack" style="flex:1;padding:0 6px">閉じる</button></div><div id="ptMixW"></div>
   <div id="ptPicker" hidden class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between;align-items:center"><b>色を選ぶ</b><button id="ptSrch" aria-label="検索" title="検索" style="width:40px;height:40px;min-height:40px;padding:0">${SEARCH}</button></div><input id="ptQ" type="search" placeholder="色名・メーカー・品番で検索" hidden style="margin-top:8px"><div id="ptPL" class="list" style="margin-top:8px;max-height:50vh;overflow:auto"></div><button id="ptPickClose" style="width:100%;margin-top:8px">閉じる</button></div>`; 
   $('ptBack').onclick=()=>{PV.t=null;PV.nameEd=null;renderPJ()};
   if($('ptFind'))fdInit(P,T);
@@ -957,7 +957,7 @@ function partEdit(P,T,el){
     $('ptPL').querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{if(q)return;const k=b.dataset.pg;PLopen.has(k)?PLopen.delete(k):PLopen.add(k);drawPL()});
     $('ptPL').querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{T.items.push({id:uid(),pid:x.dataset.add,label:''});pSave();toast('追加しました');const keep=$('ptQ').value,st=$('ptPL').scrollTop;renderPJ();$('ptPicker').hidden=false;$('ptQ').value=keep;$('ptQ').hidden=!PLsearch;drawPL2();$('ptPL').scrollTop=st})};
   const drawPL2=()=>{drawPL()};
-  $('ptPick').onclick=()=>{$('ptPicker').hidden=false;$('ptQ').hidden=!PLsearch;drawPL()};
+  if($('ptPick'))$('ptPick').onclick=()=>{$('ptPicker').hidden=false;$('ptQ').hidden=!PLsearch;drawPL()};
   $('ptSrch').onclick=()=>{PLsearch=!PLsearch;$('ptQ').hidden=!PLsearch;if(PLsearch)$('ptQ').focus();else $('ptQ').value='';drawPL()};$('ptQ').oninput=drawPL;$('ptPickClose').onclick=()=>$('ptPicker').hidden=true;
   el.querySelectorAll('[data-o]').forEach(x=>x.onclick=()=>{const i=+x.dataset.o;PV.open=PV.open===i?null:i;renderPJ()});
   el.querySelectorAll('[data-l]').forEach(x=>x.onchange=()=>{T.items[+x.dataset.l].label=x.value.trim();pSave();renderPJ()});
