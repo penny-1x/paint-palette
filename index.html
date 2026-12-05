@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.78
+  バージョン: v0.79
   改変履歴:
+    v0.79 (2026-12-05) 色の調整画面の上部を1枚の表示に変更：取った場所の画像を大きく表示し、十字の中心から右側に「今の色」（上）と「調整中の色」（下）を枠線なしで接して表示
     v0.78 (2026-12-05) 色の調整画面の「取った場所」の画像を縦横2倍（168px）に拡大。今の色・調整中の色は右側に縦に並べる
     v0.77 (2026-12-05) 色の調整画面の上部に「取った場所（写真の拡大・十字付き）」「今の色」「調整中の色」を横に並べて表示（ピンの色・目指す色・調色画面の写真から取った色）
     v0.76 (2026-12-05) ピンの自動配置は、拡大縮小した今の表示範囲の中だけで行う（色のまとめも表示範囲の色で行う）。自動で付けるピン番号は、プロジェクトごとに1から連番（番号をピンに記録し、プロジェクト名を変えても続きの番号になる。ピンがなくなれば1に戻る）
@@ -203,6 +204,8 @@ body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
 .pop a{color:var(--acc)}
 .mnu{position:fixed;z-index:30;display:grid;gap:4px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(20,25,40,.2);min-width:180px}
 .mnu button{text-align:left;min-height:42px}
+.cpLb{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.85);color:#1b1f29}
+#cpCmp.noimg #cpOld,#cpCmp.noimg #cpNew{left:0!important;right:auto!important;width:50%;height:100%!important;top:0!important;bottom:auto!important}#cpCmp.noimg #cpNew{left:50%!important}#cpCmp.noimg #cpX,#cpCmp.noimg #cpSrc{display:none!important}#cpCmp.noimg{height:110px!important}
 /* ---- 操作感（v0.64） ---- */
 button:not(.pin),.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
 button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
@@ -223,7 +226,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.78</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.79</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -393,12 +396,11 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
   <button class="pri" data-rep="rep" style="width:100%;margin-top:8px">置き換える</button><button data-rep="add" style="width:100%;margin-top:8px">置き換えずにピンに追加する</button><button data-rep="pal" style="width:100%;margin-top:8px">置き換えない（パレットに保存のみ）</button><button data-rep="c" style="width:100%;margin-top:8px">キャンセル</button></div></div>
 <div id="cpOv" hidden style="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:380px;margin:0">
   <h2>色の調整</h2>
-  <div style="display:flex;gap:10px;margin-bottom:10px;align-items:stretch">
-    <div id="cpSrcW" style="flex:none;width:168px;text-align:center"><div style="position:relative;width:168px;height:168px;border-radius:12px;overflow:hidden;background:#000"><img id="cpSrc" alt="" style="width:100%;height:100%;display:block;image-rendering:pixelated"><i style="position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55);background:linear-gradient(#fff,#fff) center/1px 20px no-repeat,linear-gradient(#fff,#fff) center/20px 1px no-repeat"></i></div><small style="display:block;margin-top:4px;color:var(--sub)">取った場所</small></div>
-    <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">
-      <div style="flex:1;display:flex;flex-direction:column"><div id="cpOld" style="flex:1;min-height:56px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)"></div><small style="display:block;margin-top:2px;color:var(--sub);text-align:center">今の色</small></div>
-      <div style="flex:1;display:flex;flex-direction:column"><div id="cpNew" style="flex:1;min-height:56px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)"></div><small style="display:block;margin-top:2px;color:var(--sub);text-align:center">調整中の色</small></div>
-    </div>
+  <div id="cpCmp" style="position:relative;height:220px;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#000">
+    <img id="cpSrc" alt="" style="position:absolute;left:0;top:0;width:100%;height:100%;display:block;image-rendering:pixelated">
+    <i id="cpX" style="position:absolute;left:62%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55);background:linear-gradient(#fff,#fff) center/1px 24px no-repeat,linear-gradient(#fff,#fff) center/24px 1px no-repeat"></i>
+    <div id="cpOld" style="position:absolute;left:62%;right:0;top:0;height:50%"><small class="cpLb">今の色</small></div>
+    <div id="cpNew" style="position:absolute;left:62%;right:0;bottom:0;height:50%"><small class="cpLb">調整中の色</small></div>
   </div>
   <div class="svw"><canvas id="cpSv"></canvas><b id="cpDot"></b></div>
   <input id="cpHue" class="hueR" type="range" min="0" max="360" step="1" value="0" aria-label="色相">
@@ -637,11 +639,12 @@ function cpShow(typing){const h=hex(hsv2rgb(CP));$('cpNew').style.background=h;i
 function cpSet(c,typing){const t=rgb2hsv(c);if(t.s>0&&t.v>0)CP.h=t.h;CP.s=t.s;CP.v=t.v;$('cpHue').value=Math.round(CP.h);cpDraw();cpShow(typing)}
 // 色の調整画面を開く。OKなら新しいHEX、キャンセルならnull
 // 取った場所の画像（写真の点の周りを切り出して拡大）。src：画像のURLかcanvas、pos：0〜1の位置
-async function cropAt(src,pos){try{let im=src;if(typeof src==='string'){im=new Image();im.src=src;await im.decode()}const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=Math.max(6,Math.round(Math.min(w,h)*0.06)),c=document.createElement('canvas');c.width=c.height=336;
-  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,336,336);g.imageSmoothingEnabled=false;g.drawImage(im,pos.x*w-r,pos.y*h-r,r*2,r*2,0,0,336,336);return c.toDataURL('image/jpeg',.85)}catch(e){return null}}
+async function cropAt(src,pos,OW,OH,ax=0.62){try{let im=src;if(typeof src==='string'){im=new Image();im.src=src;await im.decode()}const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=Math.max(6,Math.round(Math.min(w,h)*0.07)),k=OH/(r*2),c=document.createElement('canvas');c.width=OW;c.height=OH;
+  // 取った点が(ax, 0.5)の位置に来るように切り出して拡大
+  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,OW,OH);g.imageSmoothingEnabled=false;g.drawImage(im,pos.x*w-ax*OW/k,pos.y*h-r,OW/k,r*2,0,0,OW,OH);return c.toDataURL('image/jpeg',.85)}catch(e){return null}}
 // 色の調整画面を開く。src（任意）：{img:画像のURLかcanvas, pos}。OKなら新しいHEX、キャンセルならnull
-function colorAdjust(h,src){return new Promise(async ok=>{$('cpOld').style.background=h;$('cpSrcW').hidden=true;$('cpOv').hidden=false;cpSet(fromHex(h));
-  if(src&&src.img&&src.pos){const u=await cropAt(src.img,src.pos);if(u){$('cpSrc').src=u;$('cpSrcW').hidden=false}}
+function colorAdjust(h,src){return new Promise(async ok=>{$('cpOld').style.background=h;$('cpCmp').classList.add('noimg');$('cpOv').hidden=false;cpSet(fromHex(h));
+  if(src&&src.img&&src.pos){const B=$('cpCmp'),d=devicePixelRatio||1,u=await cropAt(src.img,src.pos,Math.round(B.clientWidth*d),Math.round(220*d));if(u){$('cpSrc').src=u;B.classList.remove('noimg')}}
   const done=v=>{$('cpOv').hidden=true;ok(v)};$('cpOk').onclick=()=>done(hex(hsv2rgb(CP)));$('cpNg').onclick=()=>done(null)})}
 $('cpHue').oninput=e=>{CP.h=+e.target.value;cpDraw();cpShow()};
 $('cpHex').oninput=e=>{const v=e.target.value.trim();if(/^#?[0-9a-f]{6}$/i.test(v))cpSet(fromHex(v[0]==='#'?v:'#'+v),true)};
