@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.51
+  バージョン: v0.52
   改変履歴:
+    v0.52 (2026-12-05) 「調色する」で保存するときに「部位の色を置き換えますか？」を表示。置き換える（ベースの色を調色した色に交換）／部位に追加する／パレットに保存のみ／キャンセルから選択
     v0.51 (2026-12-05) 部位の編集に「調色する」ボタンを追加：部位の色（ベース）に加える塗料と分量を、ピンの先の色に近づくように提案。選んだ候補は名前を付けて調色済みカラーとしてパレットに保存し、部位の色に追加
     v0.50 (2026-12-05) プロジェクト：色が空の部位では、ピンの先が指す場所の色を写真から取り出し「この色を探す」を表示。検索範囲（手持ち／全ての塗料）・調色あり／なし・メーカーを選んで候補を表示し、部位に追加できる（未所持の塗料はパレットに登録して追加、調色結果は調色済みカラーとして保存して追加）。カタログの品番が「null」と表示される不具合を修正
     v0.49 (2026-12-05) 調色：写真をタップしたときの印にメーカー名が表示され、メーカーの選択欄が空になる不具合を修正（部品の名前の重複）
@@ -127,7 +128,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.51</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.52</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -307,6 +308,8 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </nav>
 <div id="askOv" hidden><div class="card"><h2>プロジェクトを保存しますか？</h2><p class="st" id="askTxt"></p>
   <button class="pri" id="askY">保存する</button><button id="askN">保存しない</button><button id="askC">キャンセル</button></div></div>
+<div id="repOv" hidden style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px"><div class="card" style="width:100%;max-width:360px;margin:0"><h2>部位の色を置き換えますか？</h2><p class="st" id="repTxt"></p>
+  <button class="pri" data-rep="rep" style="width:100%;margin-top:8px">置き換える</button><button data-rep="add" style="width:100%;margin-top:8px">置き換えずに部位に追加する</button><button data-rep="pal" style="width:100%;margin-top:8px">置き換えない（パレットに保存のみ）</button><button data-rep="c" style="width:100%;margin-top:8px">キャンセル</button></div></div>
 <div id="camOv" hidden style="position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;touch-action:none">
   <div id="camBox" style="position:relative;flex:1;overflow:hidden;touch-action:none">
     <video id="camV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block;transform-origin:0 0"></video>
@@ -1152,6 +1155,7 @@ async function bmRender(){const el=$('ptMixW');if(!el)return;if(!BM.open||BM.tid
     BM.w.onerror=()=>{$('bmRes').innerHTML='<p class="st">計算できませんでした</p>';$('bmGo').disabled=false};
     BM.w.postMessage({target:hex(BM.tgt),maxN:BM.n,fixed:b.id,paints:BM.cands.map(c=>({id:c.id,hex:c.hex,g:'all'}))})};
   if(BM.res)bmShow()}
+function askRep(txt){return new Promise(ok=>{$('repTxt').innerHTML=txt;$('repOv').hidden=false;$('repOv').querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{$('repOv').hidden=true;ok(b.dataset.rep)})})}
 function bmShow(){const el=$('bmRes');if(!el)return;const th=hex(BM.tgt),cf=id=>BM.cands.find(c=>c.id===id);
   const R=(BM.res||[]).filter(r=>r.items.length>1).concat((BM.res||[]).filter(r=>r.items.length===1));// ベースのみは参考として最後に
   if(!R.length){el.innerHTML='<p class="st">候補が見つかりませんでした</p>';return}
@@ -1160,11 +1164,16 @@ function bmShow(){const el=$('bmRes');if(!el)return;const th=hex(BM.tgt),cf=id=>
     return `<div class="card" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><div style="display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--line)"><div style="width:26px;height:26px;background:${th}" title="目指す色"></div><div style="width:26px;height:26px;background:${esc(r.hex)}"></div></div><b style="flex:1;font-size:13px">${only?'参考：ベースのみ':'候補'+(i+1)}</b><span style="color:${lc};font-weight:700;font-size:13px">${lv}</span></div>
       <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px"><small style="width:34px;flex:none;white-space:nowrap;color:var(--sub);font-size:11px">${k===0?'ベース':'＋追加'}</small>${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${k?fdTag(c):''}</div>${only?'':`<b style="white-space:nowrap">${r.items[k].parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`}</div>`).join('')}</div>
       ${only?'':`<div class="row" style="margin-top:8px"><input data-bmn="${i}" value="${esc(dflt)}" style="flex:1" aria-label="色の名前"><button class="pri" data-bms="${i}">保存して追加</button></div>`}</div>`}).join('')+'<p class="st" style="margin-top:6px">数字は量の割合です（例：ベース 4 ＋ 加える色 1）。予想色は近似なので、少量で試してから調整してください。</p>';
-  el.querySelectorAll('[data-bms]').forEach(b=>b.onclick=()=>{const i=+b.dataset.bms,r=R[i],cs=r.items.map(x=>cf(x.id)),nm=el.querySelector(`[data-bmn="${i}"]`).value.trim()||dflt;
+  el.querySelectorAll('[data-bms]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.bms,r=R[i],cs=r.items.map(x=>cf(x.id)),nm=el.querySelector(`[data-bmn="${i}"]`).value.trim()||dflt,bd=pal(cs[0].id);
+    const how=await askRep(`置き換えると、部位の色「${esc(bd?[bd.code,bd.name].filter(Boolean).join(' '):'ベース')}」が調色した色「${esc(nm)}」に変わります。用途・メモと並び順はそのまま残ります。`);if(how==='c')return;
     const rgb=fromHex(r.hex),now=new Date().toISOString(),id=uid(),base=pal(cs[0].id)||{};
     db.push({id,maker:'',code:'',name:nm,type:base.type||'',finish:'',memo:'',rgb,hex:hex(rgb),cmyk:cmyk(rgb),mixed:true,targetHex:th,
       recipe:r.items.map((x,k)=>cs[k].own?{pid:x.id,parts:x.parts}:{pid:null,parts:x.parts,cat:{maker:cs[k].maker,code:cs[k].code,name:cs[k].name,hex:cs[k].hex}}),created:now,updated:now});
-    if(!persist())return;BM.T.items.push({id:uid(),pid:id,label:''});pSave();BM.open=false;BM.res=null;renderPJ();toast(`「${nm}」をパレットに保存し、部位の色に追加しました`)})}
+    if(!persist())return;
+    if(how==='rep'){const it=BM.T.items.find(it=>it.pid===cs[0].id);if(it)it.pid=id;else BM.T.items.push({id:uid(),pid:id,label:''});BM.base=id}
+    else if(how==='add')BM.T.items.push({id:uid(),pid:id,label:''});
+    if(how!=='pal'){pSave();BM.open=false;BM.res=null;renderPJ()}else{b.disabled=true;b.textContent='保存済み'}
+    toast(how==='rep'?`部位の色を「${nm}」に置き換えました`:how==='add'?`「${nm}」をパレットに保存し、部位の色に追加しました`:`「${nm}」をパレットに保存しました（部位の色は変更なし）`)})}
 
 // ---- バックアップ ----
 $('exp').onclick=()=>{const b=new Blob([JSON.stringify({app:'paint-palette',ver:2,palette:db,projects:PJ},null,1)],{type:'application/json'});
