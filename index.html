@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.75
+  バージョン: v0.76
   改変履歴:
+    v0.76 (2026-12-05) ピンの自動配置は、拡大縮小した今の表示範囲の中だけで行う（色のまとめも表示範囲の色で行う）。自動で付けるピン番号は、プロジェクトごとに1から連番（番号をピンに記録し、プロジェクト名を変えても続きの番号になる。ピンがなくなれば1に戻る）
     v0.75 (2026-12-05) ピンの自動配置を追加（ヘッダーのメニュー）：写真の色を指定した数にまとめ、手持ちのパレットの近い色を割り当てて、写真全体に均等にピンを配置。背景（写真の縁につながる色）の除外、既存のピンを残すかを選択でき、配置後は「元に戻す」が可能
     v0.74 (2026-12-05) ピン名の候補で「スペース」を「その他」の直前に移動
     v0.73 (2026-12-05) ピン名の候補から「BL影」を削除し、「ベースカラー」を「設定色」に変更。ピンの形を、角丸の四角と、横に伸びる線の先の点（点が指す位置）に変更
@@ -220,7 +221,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.75</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.76</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -717,6 +718,9 @@ $('palMenuBtn').onclick=()=>{const old=$('palMenu');if(old){old.remove();return}
   m.querySelector('[data-m=h]').onclick=()=>{close();showPop($('palMenuBtn'),HELP.pal)};
   setTimeout(()=>{const f=ev=>{if(!$('palMenu')){document.removeEventListener('pointerdown',f,true);return}if(!ev.target.closest('#palMenu,#palMenuBtn')){close();document.removeEventListener('pointerdown',f,true)}};document.addEventListener('pointerdown',f,true)})};
 
+// ---- ピンの番号：プロジェクトごとに1から連番（今あるピンの番号の最大＋1） ----
+function nextPinNo(P){const base=P.name||'ピン',re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\d+)$');
+  return Math.max(0,...P.parts.map(t=>t.no!=null?t.no:(m=>m?+m[1]:0)(re.exec(t.name||''))))+1}
 // ---- ピンの自動配置 ----
 // 写真を縮小→背景（縁につながる色）を除外→色をk-meansでまとめる→パレットの近い塗料に割り当て→面積に応じた本数を全体に均等配置
 function apOpen(P){if(!$('pjFig')){toast('先に写真を設定してください');return}const pal0=db.filter(d=>d.hex);if(!pal0.length){toast('パレットに色を登録してください');return}
@@ -746,7 +750,11 @@ async function autoPins(P,o){
     const isBg=j=>ref.some(c=>dist(c,L[j])<th);const push=i=>{if(!bg[i]&&isBg(i)){bg[i]=1;q.push(i)}};B.forEach(push);
     while(q.length){const i=q.pop(),x=i%W,y=(i/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;push(ny*W+nx)}}
     let fg=0;for(let i=0;i<N;i++)if(!bg[i])fg++;if(fg<N*0.03)bg.fill(0)}// ほぼ全部が背景になったら除外しない
-  const F=[];for(let i=0;i<N;i++)if(!bg[i])F.push(i);
+  // 今の表示範囲（拡大縮小・移動したあと画面に見えている部分）
+  const fig=$('pjFig'),fw=fig.clientWidth||1,fh=fig.clientHeight||1,cl=v=>Math.min(1,Math.max(0,v));
+  const V={x0:cl(-PZ.tx/(PZ.z*fw)),x1:cl((fw-PZ.tx)/(PZ.z*fw)),y0:cl(-PZ.ty/(PZ.z*fh)),y1:cl((fh-PZ.ty)/(PZ.z*fh))};
+  const inV=(x,y)=>{const u=(x+.5)/W,v=(y+.5)/H;return u>=V.x0&&u<=V.x1&&v>=V.y0&&v<=V.y1};
+  const F=[];for(let i=0;i<N;i++)if(!bg[i]&&inV(i%W,(i/W)|0))F.push(i);if(!F.length){toast('表示範囲に色を取り出せる部分がありません');return null}
   // k-means（k-means++で初期化）
   let k=Math.min(o.k,F.length);const C=[L[F[(F.length/2)|0]].slice()];
   while(C.length<k){let best=-1,bi=0;for(let t=0;t<F.length;t+=3){const p=L[F[t]];let m=1e9;for(const c of C)m=Math.min(m,dist(p,c));if(m>best){best=m;bi=F[t]}}if(best<3)break;C.push(L[bi].slice())}
@@ -764,19 +772,21 @@ async function autoPins(P,o){
   let over=G.reduce((a,x)=>a+x.q,0)-n;for(const x of [...G].reverse()){while(over>0&&x.q>1){x.q--;over--}}
   let lack=n-G.reduce((a,x)=>a+x.q,0);for(let i=0;lack>0;i=(i+1)%G.length){G[i].q++;lack--}// 端数で足りない分は面積の大きい色に足す
   // 候補点：同じ色に囲まれた画素（色の境目を避ける）、縁から3%内側
-  const cid=i=>{const c=A[i];if(c<0)return null;return G.find(x=>x.cl.includes(c))||null},mx=Math.round(W*0.03),my=Math.round(H*0.03),cand=[];
-  for(let y=my;y<H-my;y+=2)for(let x=mx;x<W-mx;x+=2){const i=y*W+x,gx=cid(i);if(!gx)continue;let ok=true;for(const[dx,dy]of[[2,0],[-2,0],[0,2],[0,-2]]){const j=(y+dy)*W+x+dx;if(j<0||j>=N||cid(j)!==gx){ok=false;break}}if(ok)cand.push({x,y,g:gx})}
-  if(!cand.length){for(let y=my;y<H-my;y+=2)for(let x=mx;x<W-mx;x+=2){const gx=cid(y*W+x);if(gx)cand.push({x,y,g:gx})}}
+  const cid=i=>{const c=A[i];if(c<0)return null;return G.find(x=>x.cl.includes(c))||null},cand=[];
+  // 表示範囲の縁から3%内側だけ
+  const mx=Math.max(1,Math.round((V.x1-V.x0)*W*0.03)),my=Math.max(1,Math.round((V.y1-V.y0)*H*0.03)),X0=Math.floor(V.x0*W)+mx,X1=Math.ceil(V.x1*W)-mx,Y0=Math.floor(V.y0*H)+my,Y1=Math.ceil(V.y1*H)-my;
+  for(let y=Y0;y<Y1;y+=2)for(let x=X0;x<X1;x+=2){const i=y*W+x,gx=cid(i);if(!gx)continue;let ok=true;for(const[dx,dy]of[[2,0],[-2,0],[0,2],[0,-2]]){const j=(y+dy)*W+x+dx;if(j<0||j>=N||cid(j)!==gx){ok=false;break}}if(ok)cand.push({x,y,g:gx})}
+  if(!cand.length){for(let y=Y0;y<Y1;y+=2)for(let x=X0;x<X1;x+=2){const gx=cid(y*W+x);if(gx)cand.push({x,y,g:gx})}}
   // 全体に均等：既存のピンも含め、一番遠い点を順に選ぶ（色ごとの本数の範囲で）
   const before=JSON.parse(JSON.stringify(P.parts));if(!o.keep)P.parts=[];
-  const placed=P.parts.filter(t=>t.pos).map(t=>({x:t.pos.x*W,y:t.pos.y*H})),out=[];
+  const placed=P.parts.filter(t=>t.pos&&t.pos.x>=V.x0&&t.pos.x<=V.x1&&t.pos.y>=V.y0&&t.pos.y<=V.y1).map(t=>({x:t.pos.x*W,y:t.pos.y*H})),out=[];
   const left=new Map(G.map(x=>[x,x.q]));
-  while(out.length<n){let best=null,bd=-1;for(const c of cand){if(!left.get(c.g))continue;let m=1e9;for(const p of placed){const d=(c.x-p.x)**2+(c.y-p.y)**2;if(d<m)m=d}if(!placed.length)m=(c.x-W/2)**2+(c.y-H/2)**2;if(m>bd){bd=m;best=c}}
+  while(out.length<n){let best=null,bd=-1;for(const c of cand){if(!left.get(c.g))continue;let m=1e9;for(const p of placed){const d=(c.x-p.x)**2+(c.y-p.y)**2;if(d<m)m=d}if(!placed.length)m=(c.x-(X0+X1)/2)**2+(c.y-(Y0+Y1)/2)**2;if(m>bd){bd=m;best=c}}
     if(!best){// 置ける場所がない色の分は、置ける色に回す
       const rest=[...left.values()].reduce((a,v)=>a+v,0),gs=[...new Set(cand.map(c=>c.g))].filter(g=>cand.some(c=>c.g===g));if(!rest||!gs.length)break;left.forEach((v,g)=>left.set(g,0));gs.forEach((g,i)=>left.set(g,i<rest?Math.ceil(rest/gs.length):0));continue}
     placed.push(best);out.push(best);left.set(best.g,left.get(best.g)-1)}
-  const base=P.name||'ピン',re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\d+)$');let no=Math.max(0,...P.parts.map(t=>{const m=re.exec(t.name||'');return m?+m[1]:0}));
-  for(const c of out){const i=c.y*W+c.x;P.parts.push({id:uid(),name:base+(++no),items:[{id:uid(),pid:c.g.pid,label:''}],pos:{x:(c.x+.5)/W,y:(c.y+.5)/H},tip:hex(RGB[i])})}
+  const base=P.name||'ピン';let no=nextPinNo(P)-1;
+  for(const c of out){const i=c.y*W+c.x;++no;P.parts.push({id:uid(),name:base+no,no,items:[{id:uid(),pid:c.g.pid,label:''}],pos:{x:(c.x+.5)/W,y:(c.y+.5)/H},tip:hex(RGB[i])})}
   pSave();return{pins:out.length,colors:new Set(out.map(c=>c.g.pid)).size,before}}
 
 // ---- サムネイル ----
@@ -1182,8 +1192,8 @@ function renderPJ(){
          let seq=0;PZ.adj={cx,cy,on:async np=>{pos=np;const my=++seq,c=await imgColorAt(P,np);if(my!==seq)return;rgb=c;h=c?hex(c):'';$('pinAddSw').innerHTML=sw(h,28);$('pinAddHex').textContent=h?h.toUpperCase():'取得できません'}};
          const close=()=>{m.remove();const mk=$('pinAddMk');if(mk)mk.remove();PZ.adj=null;PZ.apply&&PZ.apply()};
          $('pinAddNg').onclick=ev=>{ev.stopPropagation();close()};
-         $('pinAddOk').onclick=ev=>{ev.stopPropagation();const base=P.name||'ピン',re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\d+)$'),no=Math.max(0,...P.parts.map(t=>{const m=re.exec(t.name||'');return m?+m[1]:0}))+1;
-         const t={id:uid(),name:base+no,items:[],pos};if(h)t.tip=h;P.parts.push(t);pSave();PV.t=t.id;PV.open=null;PV.list=false;close();toast('ピンを追加しました');renderPJ()}});
+         $('pinAddOk').onclick=ev=>{ev.stopPropagation();const no=nextPinNo(P);
+         const t={id:uid(),name:(P.name||'ピン')+no,no,items:[],pos};if(h)t.tip=h;P.parts.push(t);pSave();PV.t=t.id;PV.open=null;PV.list=false;close();toast('ピンを追加しました');renderPJ()}});
        F.addEventListener('pointercancel',clr);F.addEventListener('contextmenu',e=>e.preventDefault())}
       // ピン操作：長押しで移動モード→放して確定／動かさずに放すとメニュー。1回タッチは無反応
       $('pjFigW').querySelectorAll('[data-pin]').forEach(pin=>{let d=null;const T=P.parts.find(t=>t.id===pin.dataset.pin);
