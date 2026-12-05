@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.71
+  バージョン: v0.72
   改変履歴:
+    v0.72 (2026-12-05) ピン名：ペンのアイコンを削除し、ピン名の行をタップすると編集。候補ボタンに「ハイライト」「影」「スペース」「1」「2」「+」「-」「_」を追加し、「1影」「2影」「1ハイライト」「2ハイライト」を削除。「その他」で直近に入力したピン名を4つ表示（選ぶと入力）
     v0.71 (2026-12-05) 長押しの〇と十字を細い線に。指を放したあとは〇とメニューの位置を固定し、写真をドラッグして色を取る位置を微調整できる（拡大していなくても動かせる）。位置が変わるたびに「この場所の色」を更新
     v0.70 (2026-12-05) ピンの形を調整：吹き出しと尖った部分の境目の白い線を消し、つながった形に（尖った部分を吹き出しの丸みに合わせた図形で描き、背景を不透明な色に変更）。写真の長押しで出る〇の中央に十字を表示し、色を取る位置を明示
     v0.69 (2026-12-05) 「部位」の表示を「ピン」に変更。右上の？を削除し、説明は各画面の？（吹き出し）に整理：プロジェクト一覧・プロジェクト・色の登録（3つの方法）・メーカーから選ぶ・まとめて登録・入力画面・調色。パレットは検索欄の右にメニュー（バックアップ・読み込み・ヘルプ）を置き、下部のバックアップ枠を削除（ライセンス表記はヘルプへ）
@@ -216,7 +217,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.71</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.72</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -1133,7 +1134,7 @@ function partEdit(P,T,el){
   // ピンの編集（画面下部のパネル）
   el.innerHTML=`
   <div>${(!T.name||PV.nameEd===T.id)?`<label for="ptName">ピン名</label><div class="row"><input id="ptName" value="${esc(T.name)}" placeholder="ピン名を入力" style="flex:1"><button class="pri" id="ptNameOk">OK</button></div>
-    ${presetHTML('ptPre2')}`:`<div class="row" style="align-items:center;min-height:44px;gap:10px;margin-top:4px"><span style="font-size:13px;color:var(--sub);flex:none">ピン名</span><b style="flex:1;font-size:17px">${esc(T.name)}</b><button id="ptNameEd" aria-label="ピン名を編集" title="ピン名を編集" style="width:40px;height:40px;min-height:40px;padding:0">${PEN}</button></div>`}
+    ${presetHTML('ptPre2')}`:`<div id="ptNameEd" role="button" tabindex="0" aria-label="ピン名を編集（タップ）" title="タップして編集" class="row" style="align-items:center;min-height:44px;gap:10px;margin-top:4px;cursor:pointer"><span style="font-size:13px;color:var(--sub);flex:none">ピン名</span><b style="flex:1;font-size:17px">${esc(T.name)}</b></div>`}
     <label>このピンの色（${T.items.length}色）</label>
     </div>`+
   (T.items.length?`<div class="list" style="gap:4px">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:6px 10px">
@@ -1149,9 +1150,9 @@ function partEdit(P,T,el){
   if($('ptMix'))$('ptMix').onclick=()=>{if(BM.tid===T.id&&BM.open){BM.open=false;bmRender();return}bmInit(P,T)};if(BM.tid===T.id&&BM.open)bmInit(P,T);
   const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin){const c=(pal((T.items[0]||{}).pid)||{}).hex;pin.innerHTML=PINTAIL+(c?sw(c,18):'')+esc(T.name)}};
   if($('ptName')){presetBind($('ptName'),$('ptPre2'));
-    const ok=()=>{const v=$('ptName').value.trim();if(!v){toast('ピン名を入力してください');return}nameLive(v);PV.nameEd=null;renderPJ();toast('ピン名を変更しました')};
+    const ok=()=>{const v=$('ptName').value.trim();if(!v){toast('ピン名を入力してください');return}addRecentName(v);nameLive(v);PV.nameEd=null;renderPJ();toast('ピン名を変更しました')};
     $('ptNameOk').onclick=ok;$('ptName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}})}
-  if($('ptNameEd'))$('ptNameEd').onclick=()=>{PV.nameEd=T.id;renderPJ();const i=$('ptName');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}};
+  if($('ptNameEd'))$('ptNameEd').onclick=$('ptNameEd').onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;PV.nameEd=T.id;renderPJ();const i=$('ptName');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}};
   const drawPL=()=>{const q=PLsearch?$('ptQ').value.trim().toLowerCase():'',rows=db.filter(d=>!q||[d.name,d.maker,d.code].join(' ').toLowerCase().includes(q));
     const order=[...MAJOR,...OTHERS],g={[MIXED]:[]};rows.forEach(d=>{const k=d.mixed?MIXED:(d.maker||'メーカー未設定');(g[k]=g[k]||[]).push(d)});
     const keys=Object.keys(g).filter(k=>k!==MIXED).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'ja')});
@@ -1173,11 +1174,20 @@ function partEdit(P,T,el){
 }
 
 // ---- ピン名の候補ボタン（カーソル位置に挿入） ----
-const PRESETS=['ベースカラー','1影','2影','BL影','1ハイライト','2ハイライト','その他'];
-const presetHTML=id=>`<div class="opts" id="${id}" style="margin-top:8px">${PRESETS.map(n=>`<button type="button" data-pre="${n}" style="min-height:40px;border-radius:20px;font-size:14px;padding:0 12px">${n}</button>`).join('')}</div>`;
+const PRESETS=['ベースカラー','ハイライト','影','BL影','スペース','1','2','+','-','_','その他'];
+const PRE_VAL={'スペース':' '};// ボタンの表示と入力する文字が違うもの
+const RKEY='paintRecentPinNames';const recentNames=()=>{try{return JSON.parse(localStorage.getItem(RKEY)||'[]')}catch(e){return[]}};
+function addRecentName(v){const a=[v,...recentNames().filter(x=>x!==v)].slice(0,8);try{localStorage.setItem(RKEY,JSON.stringify(a))}catch(e){}}
+const presetHTML=id=>`<div class="opts" id="${id}" style="margin-top:8px">${PRESETS.map(n=>`<button type="button" data-pre="${n}" style="min-height:40px;border-radius:20px;font-size:14px;padding:0 12px${n.length===1?';min-width:40px':''}">${n}</button>`).join('')}</div><div class="opts" id="${id}_r" hidden style="margin-top:6px"></div>`;
 function presetBind(inp,box,onChange){let sel=null;const keep=()=>{sel={s:inp.selectionStart,e:inp.selectionEnd}};['keyup','click','select','input','blur'].forEach(ev=>inp.addEventListener(ev,keep));
-  box.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;if(v==='その他'){inp.focus();return}
-    const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c};if(onChange)onChange(inp.value)}})}
+  const ins=v=>{const s=sel?sel.s:inp.value.length,e=sel?sel.e:inp.value.length;inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);const c=s+v.length;inp.focus();inp.setSelectionRange(c,c);sel={s:c,e:c};if(onChange)onChange(inp.value)};
+  // 「その他」：直近に入力したピン名を4つ表示
+  const rb=$(box.id+'_r');
+  box.querySelectorAll('[data-pre]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const v=b.dataset.pre;
+    if(v==='その他'){if(!rb)return;if(!rb.hidden){rb.hidden=true;b.classList.remove('pri');return}const R4=recentNames().slice(0,4);
+      rb.innerHTML=R4.length?R4.map(n=>`<button type="button" data-rc="${esc(n)}" style="min-height:40px;border-radius:20px;font-size:14px;padding:0 12px">${esc(n)}</button>`).join(''):'<span class="st" style="margin:4px 0">まだ入力したピン名がありません</span>';
+      rb.hidden=false;b.classList.add('pri');rb.querySelectorAll('[data-rc]').forEach(x=>{x.addEventListener('pointerdown',e=>e.preventDefault());x.onclick=()=>ins(x.dataset.rc)});return}
+    ins(PRE_VAL[v]!=null?PRE_VAL[v]:v)}})}
 // ---- 吹き出しの尖りの左右（既定は左。右端に寄ると右） ----
 function pinSides(only){const F=$('pjFig'),I=$('pjIn');if(!F||!I)return;const W=F.clientWidth;
   I.querySelectorAll('.pin').forEach(b=>{let tr;
