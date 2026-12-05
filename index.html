@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.69
+  バージョン: v0.70
   改変履歴:
+    v0.70 (2026-12-05) ピンの形を調整：吹き出しと尖った部分の境目の白い線を消し、つながった形に（尖った部分を吹き出しの丸みに合わせた図形で描き、背景を不透明な色に変更）。写真の長押しで出る〇の中央に十字を表示し、色を取る位置を明示
     v0.69 (2026-12-05) 「部位」の表示を「ピン」に変更。右上の？を削除し、説明は各画面の？（吹き出し）に整理：プロジェクト一覧・プロジェクト・色の登録（3つの方法）・メーカーから選ぶ・まとめて登録・入力画面・調色。パレットは検索欄の右にメニュー（バックアップ・読み込み・ヘルプ）を置き、下部のバックアップ枠を削除（ライセンス表記はヘルプへ）
     v0.68 (2026-12-05) プロジェクト画面：ヘッダー左を「← 一覧に戻る」ボタンに、右端にメニューアイコン（保存・削除）を配置。写真の「全体」の上に写真の入れ替えボタンを配置。「写真を入れ替える」ボタン、下の「一覧に戻る／保存」の行、左下の削除ボタンを削除
     v0.67 (2026-12-05) プロジェクト画面の上部に、アクセント色の帯のヘッダー（左に「プロジェクト名」、白い縦線、右にプロジェクト名）を追加。名前はヘッダーの中でそのまま編集できる
@@ -115,12 +116,14 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .catres{display:grid;gap:6px;margin-top:6px;max-height:300px;overflow:auto}
 .catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
 .catres small{display:block;color:var(--sub);font-size:12px}
-.pin{position:absolute;transform-origin:0 0;min-height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
+.pin{position:absolute;transform-origin:0 0;min-height:30px;height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:#262a33;color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
 .pin::after{content:"";position:absolute;left:-21px;top:50%;transform:translateY(-50%);border:9px solid transparent;border-right:20px solid #fff;border-left:0}
-.pin::before{content:"";position:absolute;left:-15px;top:50%;transform:translateY(-50%);border:6px solid transparent;border-right:14px solid rgba(0,0,0,.75);border-left:0;z-index:1}
+.pin::before{content:"";position:absolute;left:-17px;top:50%;transform:translateY(-50%);border:6px solid transparent;border-right:19px solid #262a33;border-left:0;z-index:1}
 .pin.moving{outline:3px solid #ffd60a;outline-offset:2px}
 .pin.tr::after{left:auto;right:-21px;border-right:0;border-left:20px solid #fff}
-.pin.tr::before{left:auto;right:-15px;border-right:0;border-left:14px solid rgba(0,0,0,.75)}
+.pin.tr::before{left:auto;right:-17px;border-right:0;border-left:19px solid #262a33}
+.pin::before,.pin::after{content:none!important}
+.pin .tail{position:absolute;left:-23px;top:-2px;width:30px;height:30px;overflow:visible;pointer-events:none}.pin.tr .tail{left:auto;right:-23px;transform:scaleX(-1)}
 .tgt{font-size:14px;margin:6px 0;padding:6px 10px;border-radius:8px;background:light-dark(#fff6cc,#3a3310);border:1px solid #e6c200}
 .st{font-size:14px;color:var(--sub);margin:6px 0}
 .sw{display:flex;gap:12px;align-items:center}
@@ -212,7 +215,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.69</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.70</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -421,6 +424,8 @@ const migrate=d=>{if(d.maker)d.maker=d.maker.replace('（GSIクレオス）','�
 const SEARCH='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-4px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
 const MIXED='調色済みカラー';// 調色機能で作った色（d.mixed=true）をまとめる見出し
 let PLopen=new Set(),PLsearch=false;// 色を追加する画面：開いているメーカー・検索欄の表示
+// ピンの尖った部分（吹き出しの左端の丸みに合わせて、境目が見えないように描く）
+const PINTAIL='<svg class="tail" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 15 L24.5 7 L30 7 L30 23 L24.5 23 Z" fill="#262a33"/><path d="M24.5 7 L1 15 L24.5 23" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" stroke-linecap="round"/></svg>';
 const MENU='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const PICT='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
@@ -1074,7 +1079,7 @@ function renderPJ(){
       setTimeout(()=>{const f=ev=>{if(!$('pjMenu2')){document.removeEventListener('pointerdown',f,true);return}if(!ev.target.closest('#pjMenu2,#pjMenuBtn')){m.remove();document.removeEventListener('pointerdown',f,true)}};document.addEventListener('pointerdown',f,true)})};
     $('ptListBtn').onclick=()=>{PV.list=!PV.list;renderPJ()};if($('ptListClose'))$('ptListClose').onclick=()=>{PV.list=false;renderPJ()};
     pjImg(P.id).then(src=>{if(!src||PV.p!==P.id)return;$('pjImgSet').hidden=true;
-      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin${t.side==='r'?' tr':''}" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(${t.side==='r'?'calc(-100% - 21px)':'21px'},-50%)" data-side="${t.side||''}">${c?sw(c,18):''}${t.name?esc(t.name):''}</button>`}).join('')}</div>
+      $('pjFigW').innerHTML=`<div id="pjFig" style="position:relative;border-radius:8px;overflow:hidden;touch-action:none;background:#111;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><div id="pjIn" style="transform-origin:0 0"><img src="${src}" style="width:100%;display:block" alt="" draggable="false">${P.parts.filter(t=>t.pos).map(t=>{const c=(pal((t.items[0]||{}).pid)||{}).hex;return `<button class="pin${t.side==='r'?' tr':''}" data-pin="${esc(t.id)}" style="left:${t.pos.x*100}%;top:${t.pos.y*100}%;transform:translate(${t.side==='r'?'calc(-100% - 21px)':'21px'},-50%)" data-side="${t.side||''}">${PINTAIL}${c?sw(c,18):''}${t.name?esc(t.name):''}</button>`}).join('')}</div>
         <button id="pzImg" class="pzImg" aria-label="写真を入れ替える" title="写真を入れ替える">${PICT}</button>
         <div class="zoom"><button id="pzOut" aria-label="縮小">－</button><button id="pzIn" aria-label="拡大">＋</button><button id="pzFit">全体</button></div></div>
 `;
@@ -1083,7 +1088,7 @@ function renderPJ(){
        F.addEventListener('pointerdown',e=>{const ab=$('pinAddMenu');if(ab&&!e.target.closest('#pinAddMenu')){ab.remove();const mk=$('pinAddMk');if(mk)mk.remove()}if(placing||e.target.closest('.pin,.zoom,#pinAddMenu'))return;
          lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{const r=$('pjIn').getBoundingClientRect(),pos={x:(lp.x-r.left)/r.width,y:(lp.y-r.top)/r.height};if(pos.x<0||pos.x>1||pos.y<0||pos.y>1){lp=null;return}PZ.moved=true;lp.pos=pos;
            // 長押し成立：印を表示（指を放すとメニュー）
-           const k=document.createElement('div');k.id='pinAddMk';k.style.cssText=`position:absolute;left:${pos.x*100}%;top:${pos.y*100}%;width:28px;height:28px;margin:-14px 0 0 -14px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000;pointer-events:none;transform:scale(${1/PZ.z})`;$('pjIn').appendChild(k)},550)}});
+           const k=document.createElement('div');k.id='pinAddMk';k.style.cssText=`position:absolute;left:${pos.x*100}%;top:${pos.y*100}%;width:32px;height:32px;margin:-16px 0 0 -16px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000,inset 0 0 0 1px rgba(0,0,0,.6);pointer-events:none;transform:scale(${1/PZ.z});background:linear-gradient(#fff,#fff) center/2px 18px no-repeat,linear-gradient(#fff,#fff) center/18px 2px no-repeat,linear-gradient(#000,#000) center/4px 20px no-repeat,linear-gradient(#000,#000) center/20px 4px no-repeat`;$('pjIn').appendChild(k)},550)}});
        F.addEventListener('pointermove',e=>{if(lp&&!lp.pos&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8)clr()});
        F.addEventListener('pointerup',async e=>{if(!lp)return;const pos=lp.pos;clr();if(!pos)return;
          const rgb=await imgColorAt(P,pos),h=rgb?hex(rgb):'',fr=F.getBoundingClientRect(),m=document.createElement('div');m.id='pinAddMenu';
@@ -1137,7 +1142,7 @@ function partEdit(P,T,el){
   $('ptBack').onclick=()=>{PV.t=null;PV.nameEd=null;renderPJ()};
   if($('ptFind'))fdInit(P,T);
   if($('ptMix'))$('ptMix').onclick=()=>{if(BM.tid===T.id&&BM.open){BM.open=false;bmRender();return}bmInit(P,T)};if(BM.tid===T.id&&BM.open)bmInit(P,T);
-  const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin){const c=(pal((T.items[0]||{}).pid)||{}).hex;pin.innerHTML=(c?sw(c,18):'')+esc(T.name)}};
+  const nameLive=v=>{T.name=v.trim();pSave();const pin=document.querySelector(`[data-pin="${T.id}"]`);if(pin){const c=(pal((T.items[0]||{}).pid)||{}).hex;pin.innerHTML=PINTAIL+(c?sw(c,18):'')+esc(T.name)}};
   if($('ptName')){presetBind($('ptName'),$('ptPre2'));
     const ok=()=>{const v=$('ptName').value.trim();if(!v){toast('ピン名を入力してください');return}nameLive(v);PV.nameEd=null;renderPJ();toast('ピン名を変更しました')};
     $('ptNameOk').onclick=ok;$('ptName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}})}
