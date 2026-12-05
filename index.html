@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.73
+  バージョン: v0.74
   改変履歴:
+    v0.74 (2026-12-05) ピン名の候補で「スペース」を「その他」の直前に移動
     v0.73 (2026-12-05) ピン名の候補から「BL影」を削除し、「ベースカラー」を「設定色」に変更。ピンの形を、角丸の四角と、横に伸びる線の先の点（点が指す位置）に変更
     v0.72 (2026-12-05) ピン名：ペンのアイコンを削除し、ピン名の行をタップすると編集。候補ボタンに「ハイライト」「影」「スペース」「1」「2」「+」「-」「_」を追加し、「1影」「2影」「1ハイライト」「2ハイライト」を削除。「その他」で直近に入力したピン名を4つ表示（選ぶと入力）
     v0.71 (2026-12-05) 長押しの〇と十字を細い線に。指を放したあとは〇とメニューの位置を固定し、写真をドラッグして色を取る位置を微調整できる（拡大していなくても動かせる）。位置が変わるたびに「この場所の色」を更新
@@ -218,7 +219,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.73</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.74</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -1176,7 +1177,7 @@ function partEdit(P,T,el){
 }
 
 // ---- ピン名の候補ボタン（カーソル位置に挿入） ----
-const PRESETS=['設定色','ハイライト','影','スペース','1','2','+','-','_','その他'];
+const PRESETS=['設定色','ハイライト','影','1','2','+','-','_','スペース','その他'];
 const PRE_VAL={'スペース':' '};// ボタンの表示と入力する文字が違うもの
 const RKEY='paintRecentPinNames';const recentNames=()=>{try{return JSON.parse(localStorage.getItem(RKEY)||'[]')}catch(e){return[]}};
 function addRecentName(v){const a=[v,...recentNames().filter(x=>x!==v)].slice(0,8);try{localStorage.setItem(RKEY,JSON.stringify(a))}catch(e){}}
