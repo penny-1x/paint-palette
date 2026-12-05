@@ -1,5 +1,6 @@
-// 調色パレット Service Worker  v0.27
+// 調色パレット Service Worker  v0.28
 // 改変履歴:
+//   v0.28 キャッシュ名更新のみ（アプリv0.56）
 //   v0.27 キャッシュ名更新のみ（アプリv0.55）
 //   v0.26 キャッシュ名更新のみ（アプリv0.54）
 //   v0.25 キャッシュ名更新のみ（アプリv0.53）
@@ -21,7 +22,7 @@
 //   v0.03 キャッシュ名更新のみ
 //   v0.02 アプリ本体はネットワーク優先に変更（更新がすぐ反映されるように）。通信できない時はキャッシュで起動
 //   v0.01 初版（画面一式をキャッシュしてオフライン起動に対応）
-const C = 'paint-v0.27';
+const C = 'paint-v0.28';
 const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './paints.json', './mixer.js', './lib-spectral.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
