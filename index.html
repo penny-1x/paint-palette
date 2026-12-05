@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.72
+  バージョン: v0.73
   改変履歴:
+    v0.73 (2026-12-05) ピン名の候補から「BL影」を削除し、「ベースカラー」を「設定色」に変更。ピンの形を、角丸の四角と、横に伸びる線の先の点（点が指す位置）に変更
     v0.72 (2026-12-05) ピン名：ペンのアイコンを削除し、ピン名の行をタップすると編集。候補ボタンに「ハイライト」「影」「スペース」「1」「2」「+」「-」「_」を追加し、「1影」「2影」「1ハイライト」「2ハイライト」を削除。「その他」で直近に入力したピン名を4つ表示（選ぶと入力）
     v0.71 (2026-12-05) 長押しの〇と十字を細い線に。指を放したあとは〇とメニューの位置を固定し、写真をドラッグして色を取る位置を微調整できる（拡大していなくても動かせる）。位置が変わるたびに「この場所の色」を更新
     v0.70 (2026-12-05) ピンの形を調整：吹き出しと尖った部分の境目の白い線を消し、つながった形に（尖った部分を吹き出しの丸みに合わせた図形で描き、背景を不透明な色に変更）。写真の長押しで出る〇の中央に十字を表示し、色を取る位置を明示
@@ -118,7 +119,7 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px;border
 .catres{display:grid;gap:6px;margin-top:6px;max-height:300px;overflow:auto}
 .catres button{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:4px 8px}.catres i{width:34px;height:34px;border-radius:6px;flex:none;border:1px solid var(--line)}
 .catres small{display:block;color:var(--sub);font-size:12px}
-.pin{position:absolute;transform-origin:0 0;min-height:30px;height:30px;padding:2px 8px 2px 4px;border-radius:16px;background:#262a33;color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
+.pin{position:absolute;transform-origin:0 0;min-height:30px;height:30px;padding:2px 8px 2px 4px;border-radius:8px;background:#262a33;color:#fff;border:2px solid #fff;font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap}
 .pin::after{content:"";position:absolute;left:-21px;top:50%;transform:translateY(-50%);border:9px solid transparent;border-right:20px solid #fff;border-left:0}
 .pin::before{content:"";position:absolute;left:-17px;top:50%;transform:translateY(-50%);border:6px solid transparent;border-right:19px solid #262a33;border-left:0;z-index:1}
 .pin.moving{outline:3px solid #ffd60a;outline-offset:2px}
@@ -217,7 +218,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.72</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.73</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -427,7 +428,8 @@ const SEARCH='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke
 const MIXED='調色済みカラー';// 調色機能で作った色（d.mixed=true）をまとめる見出し
 let PLopen=new Set(),PLsearch=false;// 色を追加する画面：開いているメーカー・検索欄の表示
 // ピンの尖った部分（吹き出しの左端の丸みに合わせて、境目が見えないように描く）
-const PINTAIL='<svg class="tail" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 15 L24.5 7 L30 7 L30 23 L24.5 23 Z" fill="#262a33"/><path d="M24.5 7 L1 15 L24.5 23" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" stroke-linecap="round"/></svg>';
+// ピンの引き出し線：四角の横から線を伸ばし、先の点が指す位置（線と点は四角と同じ濃い色に白い縁）
+const PINTAIL='<svg class="tail" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 15 H22" stroke="#fff" stroke-width="5"/><circle cx="1" cy="15" r="5" fill="#fff"/><path d="M1 15 H22" stroke="#262a33" stroke-width="2.5"/><circle cx="1" cy="15" r="3.5" fill="#262a33"/></svg>';
 const MENU='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const PICT='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
@@ -1174,7 +1176,7 @@ function partEdit(P,T,el){
 }
 
 // ---- ピン名の候補ボタン（カーソル位置に挿入） ----
-const PRESETS=['ベースカラー','ハイライト','影','BL影','スペース','1','2','+','-','_','その他'];
+const PRESETS=['設定色','ハイライト','影','スペース','1','2','+','-','_','その他'];
 const PRE_VAL={'スペース':' '};// ボタンの表示と入力する文字が違うもの
 const RKEY='paintRecentPinNames';const recentNames=()=>{try{return JSON.parse(localStorage.getItem(RKEY)||'[]')}catch(e){return[]}};
 function addRecentName(v){const a=[v,...recentNames().filter(x=>x!==v)].slice(0,8);try{localStorage.setItem(RKEY,JSON.stringify(a))}catch(e){}}
