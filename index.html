@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.79
+  バージョン: v0.80
   改変履歴:
+    v0.80 (2026-12-05) 色の調整画面：十字の中心（今の色・調整中の色との境目）を画面の左右中央に移動。画像の拡大と十字の大きさを3倍に（高さは変更なし）
     v0.79 (2026-12-05) 色の調整画面の上部を1枚の表示に変更：取った場所の画像を大きく表示し、十字の中心から右側に「今の色」（上）と「調整中の色」（下）を枠線なしで接して表示
     v0.78 (2026-12-05) 色の調整画面の「取った場所」の画像を縦横2倍（168px）に拡大。今の色・調整中の色は右側に縦に並べる
     v0.77 (2026-12-05) 色の調整画面の上部に「取った場所（写真の拡大・十字付き）」「今の色」「調整中の色」を横に並べて表示（ピンの色・目指す色・調色画面の写真から取った色）
@@ -226,7 +227,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.79</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.80</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -398,9 +399,9 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
   <h2>色の調整</h2>
   <div id="cpCmp" style="position:relative;height:220px;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#000">
     <img id="cpSrc" alt="" style="position:absolute;left:0;top:0;width:100%;height:100%;display:block;image-rendering:pixelated">
-    <i id="cpX" style="position:absolute;left:62%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55);background:linear-gradient(#fff,#fff) center/1px 24px no-repeat,linear-gradient(#fff,#fff) center/24px 1px no-repeat"></i>
-    <div id="cpOld" style="position:absolute;left:62%;right:0;top:0;height:50%"><small class="cpLb">今の色</small></div>
-    <div id="cpNew" style="position:absolute;left:62%;right:0;bottom:0;height:50%"><small class="cpLb">調整中の色</small></div>
+    <i id="cpX" style="position:absolute;left:50%;top:50%;width:102px;height:102px;margin:-51px 0 0 -51px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.35);background:linear-gradient(#fff,#fff) center/2px 72px no-repeat,linear-gradient(#fff,#fff) center/72px 2px no-repeat,linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)) center/4px 74px no-repeat,linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)) center/74px 4px no-repeat"></i>
+    <div id="cpOld" style="position:absolute;left:50%;right:0;top:0;height:50%"><small class="cpLb">今の色</small></div>
+    <div id="cpNew" style="position:absolute;left:50%;right:0;bottom:0;height:50%"><small class="cpLb">調整中の色</small></div>
   </div>
   <div class="svw"><canvas id="cpSv"></canvas><b id="cpDot"></b></div>
   <input id="cpHue" class="hueR" type="range" min="0" max="360" step="1" value="0" aria-label="色相">
@@ -639,8 +640,8 @@ function cpShow(typing){const h=hex(hsv2rgb(CP));$('cpNew').style.background=h;i
 function cpSet(c,typing){const t=rgb2hsv(c);if(t.s>0&&t.v>0)CP.h=t.h;CP.s=t.s;CP.v=t.v;$('cpHue').value=Math.round(CP.h);cpDraw();cpShow(typing)}
 // 色の調整画面を開く。OKなら新しいHEX、キャンセルならnull
 // 取った場所の画像（写真の点の周りを切り出して拡大）。src：画像のURLかcanvas、pos：0〜1の位置
-async function cropAt(src,pos,OW,OH,ax=0.62){try{let im=src;if(typeof src==='string'){im=new Image();im.src=src;await im.decode()}const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=Math.max(6,Math.round(Math.min(w,h)*0.07)),k=OH/(r*2),c=document.createElement('canvas');c.width=OW;c.height=OH;
-  // 取った点が(ax, 0.5)の位置に来るように切り出して拡大
+async function cropAt(src,pos,OW,OH,ax=0.5){try{let im=src;if(typeof src==='string'){im=new Image();im.src=src;await im.decode()}const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=Math.max(2,Math.min(w,h)*0.07/3),k=OH/(r*2),c=document.createElement('canvas');c.width=OW;c.height=OH;
+  // 取った点が(ax, 0.5)の位置に来るように切り出して拡大（写真の短い辺の約4.7%の範囲を表示の高さいっぱいに）
   const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,OW,OH);g.imageSmoothingEnabled=false;g.drawImage(im,pos.x*w-ax*OW/k,pos.y*h-r,OW/k,r*2,0,0,OW,OH);return c.toDataURL('image/jpeg',.85)}catch(e){return null}}
 // 色の調整画面を開く。src（任意）：{img:画像のURLかcanvas, pos}。OKなら新しいHEX、キャンセルならnull
 function colorAdjust(h,src){return new Promise(async ok=>{$('cpOld').style.background=h;$('cpCmp').classList.add('noimg');$('cpOv').hidden=false;cpSet(fromHex(h));
