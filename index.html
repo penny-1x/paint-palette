@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.76
+  バージョン: v0.77
   改変履歴:
+    v0.77 (2026-12-05) 色の調整画面の上部に「取った場所（写真の拡大・十字付き）」「今の色」「調整中の色」を横に並べて表示（ピンの色・目指す色・調色画面の写真から取った色）
     v0.76 (2026-12-05) ピンの自動配置は、拡大縮小した今の表示範囲の中だけで行う（色のまとめも表示範囲の色で行う）。自動で付けるピン番号は、プロジェクトごとに1から連番（番号をピンに記録し、プロジェクト名を変えても続きの番号になる。ピンがなくなれば1に戻る）
     v0.75 (2026-12-05) ピンの自動配置を追加（ヘッダーのメニュー）：写真の色を指定した数にまとめ、手持ちのパレットの近い色を割り当てて、写真全体に均等にピンを配置。背景（写真の縁につながる色）の除外、既存のピンを残すかを選択でき、配置後は「元に戻す」が可能
     v0.74 (2026-12-05) ピン名の候補で「スペース」を「その他」の直前に移動
@@ -221,7 +222,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.76</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.77</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -391,7 +392,11 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
   <button class="pri" data-rep="rep" style="width:100%;margin-top:8px">置き換える</button><button data-rep="add" style="width:100%;margin-top:8px">置き換えずにピンに追加する</button><button data-rep="pal" style="width:100%;margin-top:8px">置き換えない（パレットに保存のみ）</button><button data-rep="c" style="width:100%;margin-top:8px">キャンセル</button></div></div>
 <div id="cpOv" hidden style="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:380px;margin:0">
   <h2>色の調整</h2>
-  <div style="display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin-bottom:10px"><div id="cpOld" style="flex:1;height:48px;display:flex;align-items:flex-end;padding:4px 6px"><small style="background:rgba(255,255,255,.85);color:#000;border-radius:4px;padding:0 4px">元の色</small></div><div id="cpNew" style="flex:1;height:48px;display:flex;align-items:flex-end;padding:4px 6px"><small style="background:rgba(255,255,255,.85);color:#000;border-radius:4px;padding:0 4px">新しい色</small></div></div>
+  <div style="display:flex;gap:8px;margin-bottom:10px;align-items:stretch">
+    <div id="cpSrcW" style="flex:none;width:84px;text-align:center"><div style="position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;background:#000"><img id="cpSrc" alt="" style="width:100%;height:100%;display:block;image-rendering:pixelated"><i style="position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55);background:linear-gradient(#fff,#fff) center/1px 14px no-repeat,linear-gradient(#fff,#fff) center/14px 1px no-repeat"></i></div><small style="display:block;margin-top:4px;color:var(--sub)">取った場所</small></div>
+    <div style="flex:1;text-align:center"><div id="cpOld" style="height:84px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)"></div><small style="display:block;margin-top:4px;color:var(--sub)">今の色</small></div>
+    <div style="flex:1;text-align:center"><div id="cpNew" style="height:84px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)"></div><small style="display:block;margin-top:4px;color:var(--sub)">調整中の色</small></div>
+  </div>
   <div class="svw"><canvas id="cpSv"></canvas><b id="cpDot"></b></div>
   <input id="cpHue" class="hueR" type="range" min="0" max="360" step="1" value="0" aria-label="色相">
   <div class="row" style="margin-top:10px;align-items:center"><label for="cpHex" style="margin:0;flex:none">HEX</label><input id="cpHex" style="flex:1" maxlength="7" autocomplete="off"></div>
@@ -628,7 +633,12 @@ function cpDraw(){const c=$('cpSv'),w=c.clientWidth,hh=c.clientHeight;if(!w)retu
 function cpShow(typing){const h=hex(hsv2rgb(CP));$('cpNew').style.background=h;if(!typing)$('cpHex').value=h.toUpperCase()}
 function cpSet(c,typing){const t=rgb2hsv(c);if(t.s>0&&t.v>0)CP.h=t.h;CP.s=t.s;CP.v=t.v;$('cpHue').value=Math.round(CP.h);cpDraw();cpShow(typing)}
 // 色の調整画面を開く。OKなら新しいHEX、キャンセルならnull
-function colorAdjust(h){return new Promise(ok=>{$('cpOld').style.background=h;$('cpOv').hidden=false;cpSet(fromHex(h));
+// 取った場所の画像（写真の点の周りを切り出して拡大）。src：画像のURLかcanvas、pos：0〜1の位置
+async function cropAt(src,pos){try{let im=src;if(typeof src==='string'){im=new Image();im.src=src;await im.decode()}const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=Math.max(6,Math.round(Math.min(w,h)*0.06)),c=document.createElement('canvas');c.width=c.height=168;
+  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,168,168);g.imageSmoothingEnabled=false;g.drawImage(im,pos.x*w-r,pos.y*h-r,r*2,r*2,0,0,168,168);return c.toDataURL('image/jpeg',.85)}catch(e){return null}}
+// 色の調整画面を開く。src（任意）：{img:画像のURLかcanvas, pos}。OKなら新しいHEX、キャンセルならnull
+function colorAdjust(h,src){return new Promise(async ok=>{$('cpOld').style.background=h;$('cpSrcW').hidden=true;$('cpOv').hidden=false;cpSet(fromHex(h));
+  if(src&&src.img&&src.pos){const u=await cropAt(src.img,src.pos);if(u){$('cpSrc').src=u;$('cpSrcW').hidden=false}}
   const done=v=>{$('cpOv').hidden=true;ok(v)};$('cpOk').onclick=()=>done(hex(hsv2rgb(CP)));$('cpNg').onclick=()=>done(null)})}
 $('cpHue').oninput=e=>{CP.h=+e.target.value;cpDraw();cpShow()};
 $('cpHex').oninput=e=>{const v=e.target.value.trim();if(/^#?[0-9a-f]{6}$/i.test(v))cpSet(fromHex(v[0]==='#'?v:'#'+v),true)};
@@ -1336,10 +1346,10 @@ function mxInit(){const M=mxMakers(),cur=$('mxMk').value,chk=new Set(mxSel());
   $('mxMks').querySelectorAll('input').forEach(x=>x.onchange=mxCount);mxCount()}
 function mxCount(){const multi=$('mxMulti').checked,n=mxUsable().length,k=mxSel().length;$('mxMkW').hidden=!multi;$('mxMk').disabled=multi;
   $('mxCnt').textContent=multi&&k<2?'組み合わせるメーカーを2つ以上選んでください':`計算に使う塗料：${n}色（メタリック・クリアー系は除外）`;$('mxGo').disabled=!MX.t||n<1||(multi&&k<2)}
-function mxSet(rgb,src){MX.t=rgb;const h=hex(rgb);$('mxChip').style.background=h;$('mxVal').innerHTML=`${h.toUpperCase()}<br>RGB ${rgb.join(', ')}<br><small style="color:var(--sub)">${esc(src)}</small>`;MX.res=null;$('mxRes').innerHTML='';mxCount()}
+function mxSet(rgb,src){MX.t=rgb;MX.tsrc=src;const h=hex(rgb);$('mxChip').style.background=h;$('mxVal').innerHTML=`${h.toUpperCase()}<br>RGB ${rgb.join(', ')}<br><small style="color:var(--sub)">${esc(src)}</small>`;MX.res=null;$('mxRes').innerHTML='';mxCount()}
 ['mxMk','mxEst','mxMulti'].forEach(id=>$(id).onchange=mxCount);
 $('mxCam').onclick=()=>camOpen(c=>mxSet(c,'カメラから取得'));
-$('mxPick').onclick=async()=>{const v=await colorAdjust(MX.t?hex(MX.t):'#808080');if(v)mxSet(fromHex(v),'色を指定')};
+$('mxPick').onclick=async()=>{const B=$('mxBox'),src=MX.img&&MZ.pick&&MX.tsrc==='写真から取得'?{img:$('mxCv'),pos:{x:MZ.pick.x/B.clientWidth,y:MZ.pick.y/B.clientHeight}}:null;const v=await colorAdjust(MX.t?hex(MX.t):'#808080',src);if(v)mxSet(fromHex(v),'色を指定')};
 $('mxImgIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=$('mxCv');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);MX.img=c.getContext('2d').getImageData(0,0,c.width,c.height);$('mxPhotoW').hidden=false;mzReset();toast('目標の色の場所をタップしてください')}catch(err){toast('写真を読み込めませんでした')}e.target.value=''};
 // 写真だけを拡大（画面全体は拡大しない）。印の円は大きさが変わらない
 const MZ={z:1,tx:0,ty:0,pick:null};
@@ -1408,7 +1418,7 @@ async function fdRender(){const el=$('ptFind');if(!el)return;if(!FD.rgb){el.inne
   const bindHead=()=>{if($('fdOpen'))$('fdOpen').onclick=()=>{BM.open=false;bmRender();FD.open=true;fdRender()};if($('fdMix'))$('fdMix').onclick=()=>bmInit(FD.P,FD.T);
     if($('fdRedo'))$('fdRedo').onclick=()=>{FD.open=false;FD.res=null;BM.open=false;BM.res=null;bmRender();fdRender()};
     // 色見本をタップ→色の調整（色を探す・調色の目指す色にも反映）
-    $('fdPick').onclick=async()=>{const v=await colorAdjust(hex(FD.rgb));if(!v)return;FD.rgb=fromHex(v);FD.adj=true;FD.res=null;if(BM.tid===FD.T.id){BM.tgt=FD.rgb;BM.tsrc='調整した色';BM.res=null;bmRender()}fdRender()}};
+    $('fdPick').onclick=async()=>{const v=await colorAdjust(hex(FD.rgb),FD.T&&FD.T.pos?{img:await pjImg(FD.P.id),pos:FD.T.pos}:null);if(!v)return;FD.rgb=fromHex(v);FD.adj=true;FD.res=null;if(BM.tid===FD.T.id){BM.tgt=FD.rgb;BM.tsrc='調整した色';BM.res=null;bmRender()}fdRender()}};
   if(!FD.open){el.innerHTML=head+'</div>';bindHead();return}
   const L=await fdPaints();const mk={};L.forEach(c=>mk[c.maker]=(mk[c.maker]||0)+1);const makers=Object.keys(mk).sort((a,b)=>mk[b]-mk[a]||a.localeCompare(b,'ja'));if(FD.maker&&!mk[FD.maker])FD.maker='';
   el.innerHTML=head+`
@@ -1467,7 +1477,7 @@ async function bmRender(){const el=$('ptMixW');if(!el)return;if(!BM.open||BM.tid
     <button class="pri" id="bmGo" style="width:100%;margin-top:10px"${BM.tgt&&(BM.base||nob)?'':' disabled'}>${nob?'組み合わせと分量を提案':'加える色と分量を提案'}</button><div id="bmRes"></div></div>`;
   const clr=()=>{BM.res=null;$('bmRes').innerHTML=''};
   if($('bmClose'))$('bmClose').onclick=()=>{BM.open=false;bmRender()};
-  $('bmPick').onclick=async()=>{const v=await colorAdjust(th);if(!v)return;BM.tgt=fromHex(v);BM.tsrc='調整した色';BM.res=null;if(FD.T&&FD.T.id===BM.tid&&$('ptFind')){FD.rgb=BM.tgt;FD.adj=true;FD.res=null;fdRender()}bmRender()};
+  $('bmPick').onclick=async()=>{const v=await colorAdjust(th,T.pos?{img:await pjImg(BM.P.id),pos:T.pos}:null);if(!v)return;BM.tgt=fromHex(v);BM.tsrc='調整した色';BM.res=null;if(FD.T&&FD.T.id===BM.tid&&$('ptFind')){FD.rgb=BM.tgt;FD.adj=true;FD.res=null;fdRender()}bmRender()};
   $('bmHelp').onclick=()=>showPop($('bmHelp'),`<p>${nob?'ピンに色がないため、塗料を組み合わせて目指す色を作る提案をします。<br>':'ピンの色（ベース）に塗料を加えて、目指す色に近づける提案をします。<br>'}<b>操作の流れ</b><br>① 目指す色を確認（色見本をタップすると色を調整できます）<br>${nob?'② 使う塗料の範囲・混ぜる色の数・メーカーを選ぶ<br>③「組み合わせと分量を提案」を押す<br>④ 候補に名前を付けて「保存して追加」→ パレットに保存し、ピンの色に追加':'② ベースの色を選ぶ<br>③ 加える塗料の範囲・加える色の数・メーカーを選ぶ<br>④「加える色と分量を提案」を押す<br>⑤ 候補に名前を付けて「保存して追加」→ ピンの色を置き換えるか選ぶ'}</p>`);
   el.querySelectorAll('[name=bmB]').forEach(x=>x.onchange=()=>{BM.base=x.value;BM.res=null;bmRender()});
   el.querySelectorAll('[name=bmS]').forEach(x=>x.onchange=()=>{BM.scope=x.value;BM.res=null;bmRender()});
