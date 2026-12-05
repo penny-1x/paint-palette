@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.61
+  バージョン: v0.62
   改変履歴:
+    v0.62 (2026-12-05) プロジェクト一覧：写真のサムネイルを表示。ペンのアイコンでプロジェクト名を編集。1回押しで開く、長押しして放すと「編集・削除」メニュー、長押ししてドラッグで並べ替え
     v0.61 (2026-12-05) 色が登録されていないピンには色チップを表示しない。色の調整をアプリ内の画面（色の範囲・色相・HEX、元の色と新しい色の比較）に変更し、「OK」で確定・「キャンセル」で取り消し（ピンの色・目指す色・調色画面の「色を指定」）
     v0.60 (2026-12-05) プロジェクト画面：「部位を追加」の入力欄・候補・追加ボタンを削除し、❔アイコン（使い方の3手順を表示）を配置
     v0.59 (2026-12-05) 調色パネルのペンのアイコンを削除。ピンの色・目指す色の色見本をタップすると色の調整画面を表示（色を探す・調色の両方）
@@ -137,7 +138,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.61</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.62</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -542,6 +543,43 @@ $('cpHex').oninput=e=>{const v=e.target.value.trim();if(/^#?[0-9a-f]{6}$/i.test(
 {const c=$('cpSv');let dn=false;const mv=e=>{const r=c.getBoundingClientRect();CP.s=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));CP.v=Math.min(1,Math.max(0,1-(e.clientY-r.top)/r.height));cpDraw();cpShow()};
   c.addEventListener('pointerdown',e=>{dn=true;c.setPointerCapture(e.pointerId);mv(e)});c.addEventListener('pointermove',e=>dn&&mv(e));c.addEventListener('pointerup',()=>dn=false);c.addEventListener('pointercancel',()=>dn=false)}
 
+// ---- プロジェクト一覧：サムネイル・名前の変更・長押しメニュー・並べ替え ----
+function pjDelete(P){IDB.del(P.id).catch(()=>{});delete imgCache[P.id];PJ=PJ.filter(p=>p!==P);if(PB&&PB.id===P.id){PB=null;PIMG=null}pWrite();if(PV.p===P.id)PV.p=null;
+  if(localStorage.getItem('paintLastPJ')===P.id)localStorage.removeItem('paintLastPJ');{const m=zMap();delete m[P.id];localStorage.setItem(ZKEY,JSON.stringify(m))}renderPJ();toast('プロジェクトを削除しました')}
+function pjListBind(){const L=$('pjList');if(!L)return;
+  L.querySelectorAll('[data-th]').forEach(async t=>{const src=await pjImg(t.dataset.th);if(src)t.innerHTML=`<img src="${src}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block">`});
+  L.querySelectorAll('[data-ren]').forEach(b=>{b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=e=>{e.stopPropagation();PJREN=b.dataset.ren;renderPJ();const i=document.querySelector(`[data-rn="${b.dataset.ren}"]`);if(i){i.focus();i.select()}}});
+  L.querySelectorAll('[data-rn]').forEach(i=>{const ok=()=>{const v=i.value.trim(),p=PJ.find(x=>x.id===i.dataset.rn);if(!v){toast('プロジェクト名を入力してください');return}if(p){p.name=v;pWrite()}PJREN=null;renderPJ();toast('名前を変更しました')};
+    i.addEventListener('pointerdown',e=>e.stopPropagation());i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}});const b=L.querySelector(`[data-rok="${i.dataset.rn}"]`);b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=e=>{e.stopPropagation();ok()}});
+  const menuClose=()=>{const m=$('pjMenu');if(m)m.remove()};
+  let st=null;
+  L.querySelectorAll('[data-p]').forEach(row=>{
+    row.addEventListener('contextmenu',e=>e.preventDefault());
+    row.addEventListener('pointerdown',e=>{if(PJREN)return;menuClose();st={row,id:row.dataset.p,x:e.clientX,y:e.clientY,fired:false,drag:false,t:setTimeout(()=>{if(!st)return;st.fired=true;row.style.boxShadow='0 6px 18px rgba(0,0,0,.25)';row.style.transform='scale(1.02)';if(navigator.vibrate)navigator.vibrate(15)},450)};document.addEventListener('pointermove',mv);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
+    // 移動・指を放すは画面全体で受け取る（行を並べ替えると行の受け取りが切れるため）
+    const mv=e=>{if(!st||st.row!==row)return;const d=Math.hypot(e.clientX-st.x,e.clientY-st.y);
+      if(!st.fired){if(d>8){clearTimeout(st.t);st=null}return}
+      if(d>6)st.drag=true;if(!st.drag)return;row.style.opacity='.7';
+      // 指の位置に合わせて行を入れ替える
+      const rows=[...L.querySelectorAll('[data-p]')].filter(r=>r!==row),tg=rows.find(r=>{const b=r.getBoundingClientRect();return e.clientY<b.top+b.height/2});
+      if(tg){if(tg!==row.nextElementSibling)L.insertBefore(row,tg)}else if(L.lastElementChild!==row)L.appendChild(row)};
+    const end=e=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);if(!st||st.row!==row)return;clearTimeout(st.t);const s0=st;st=null;row.style.transform=row.style.boxShadow=row.style.opacity='';
+      if(e.type==='pointercancel')return;
+      if(s0.drag){const ids=[...L.querySelectorAll('[data-p]')].map(r=>r.dataset.p);PJ.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));pWrite();toast('並べ替えました');return}
+      if(s0.fired){const P=PJ.find(p=>p.id===s0.id),lr=L.getBoundingClientRect(),rr=row.getBoundingClientRect(),m=document.createElement('div');m.id='pjMenu';
+        m.style.cssText=`position:absolute;z-index:5;display:flex;gap:6px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.3);right:8px;top:${rr.bottom-lr.top-6}px`;
+        m.innerHTML='<button data-m="e" style="min-height:40px">編集</button><button data-m="d" style="min-height:40px" aria-label="プロジェクトを削除" title="プロジェクトを削除">'+TRASH+'</button>';
+        m.addEventListener('pointerdown',ev=>ev.stopPropagation());L.appendChild(m);
+        // メニューの外を押したら閉じる
+        setTimeout(()=>{const f=ev=>{if(!$('pjMenu')){document.removeEventListener('pointerdown',f,true);return}if(!ev.target.closest('#pjMenu')){menuClose();document.removeEventListener('pointerdown',f,true)}};document.addEventListener('pointerdown',f,true)});
+        m.querySelector('[data-m=e]').onclick=()=>{menuClose();pOpen(P.id);renderPJ();scrollTo(0,0)};
+        m.querySelector('[data-m=d]').onclick=ev=>confirm2(ev.currentTarget,'',()=>{menuClose();pjDelete(P)});return}
+      pOpen(s0.id);renderPJ();scrollTo(0,0)};
+  });
+  // 長押し後は画面のスクロールを止めて並べ替えを優先
+  L.addEventListener('touchmove',e=>{if(st&&st.fired)e.preventDefault()},{passive:false});
+}
+
 // ---- サムネイル ----
 function thumb(){
   if(!(orig&&pickPt))return'';
@@ -865,7 +903,8 @@ function askSave(name){return new Promise(ok=>{$('askTxt').textContent=`「${nam
 async function pLeave(){if(!pDirty())return true;const P=PJ.find(p=>p.id===PB.id),r=await askSave(P.name);
   if(r==='c')return false;if(r==='y'){if(!(await pCommit()))return false;toast('保存しました')}else{pRevert();toast('変更を破棄しました')}return true}
 function homeInfo(){const l=localStorage.getItem('paintLastPJ'),P=PJ.find(p=>p.id===(PV.p||l));$('homePJ').textContent=P?`前回：${P.name}`:''}
-let PV={p:null,t:null,open:null,place:null};let PZ={z:1,tx:0,ty:0,p:null};
+let PV={p:null,t:null,open:null,place:null};let PJREN=null;// 一覧で名前を変更中のプロジェクト
+let PZ={z:1,tx:0,ty:0,p:null};
 // 写真は容量が大きいのでIndexedDBに保存（キー：プロジェクトID）
 const IDB=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,ng)=>{const r=indexedDB.open('paintImgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}));
   const tx=(m,f)=>open().then(d=>new Promise((ok,ng)=>{const t=d.transaction('img',m),s=t.objectStore('img'),q=f(s);t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ng(t.error)}));
@@ -885,9 +924,12 @@ function renderPJ(){
   const el=$('pjBody'),P=PJ.find(p=>p.id===PV.p),T=P&&P.parts.find(t=>t.id===PV.t);
   if(!P){PV={p:null,t:null,open:null};
     el.innerHTML=`<div class="card"><h2>プロジェクト</h2><div class="row"><input id="pjNew" placeholder="例：ロボット" style="flex:1"><button class="pri" id="pjAdd">追加</button></div></div>`+
-      (PJ.length?`<div class="list">${PJ.map(p=>`<div class="item" data-p="${esc(p.id)}"><div style="display:flex;gap:2px;flex:none;width:52px;flex-wrap:wrap">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div><div style="flex:1"><b>${esc(p.name)}</b><small>部位 ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}</small></div><span>›</span></div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>上で名前を入れて追加してください。</div>`);
+      (PJ.length?`<p class="st help">1回押すとプロジェクトを開きます。長押しして放すと「編集・削除」、長押ししたままドラッグすると並べ替えできます。ペンのアイコンで名前を変更できます。</p><div class="list" id="pjList" style="position:relative">${PJ.map(p=>`<div class="item" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
+        <div data-th="${esc(p.id)}" style="width:56px;height:56px;border-radius:8px;overflow:hidden;flex:none;background:var(--line);display:flex;flex-wrap:wrap;gap:2px;align-content:center;justify-content:center">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div>
+        <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>部位 ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}</small>`}</div>
+        ${PJREN===p.id?'':`<button data-ren="${esc(p.id)}" aria-label="プロジェクト名を編集" title="プロジェクト名を編集" style="width:40px;height:40px;min-height:40px;padding:0;flex:none">${PEN}</button>`}</div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>上で名前を入れて追加してください。</div>`);
     $('pjAdd').onclick=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const np={id:uid(),name:n,parts:[]};PJ.unshift(np);pWrite();pOpen(np.id);pWrite();renderPJ()};
-    el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{pOpen(x.dataset.p);renderPJ();scrollTo(0,0)});return}
+    pjListBind();return}
   {
     const placing=PV.place&&PV.place.p===P.id?PV.place:null;
     el.innerHTML=`<div class="row" style="margin-bottom:10px;justify-content:space-between"><button id="pjBack">← プロジェクト一覧</button><button class="pri" id="pjSave">保存</button></div>
@@ -947,7 +989,7 @@ function renderPJ(){
     $('pjName').onchange=e=>{const v=e.target.value.trim();if(v){P.name=v;pSave()}};
     $('pjHelp').onclick=()=>{PV.help=!PV.help;renderPJ()};
     el.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{PV.list=false;PV.t=x.dataset.t;PV.open=null;renderPJ()});
-    $('pjDel').onclick=e=>confirm2(e.target,'',()=>{IDB.del(P.id).catch(()=>{});PJ=PJ.filter(p=>p!==P);PB=null;PIMG=null;pWrite();PV.p=null;if(localStorage.getItem('paintLastPJ')===P.id)localStorage.removeItem('paintLastPJ');{const m=zMap();delete m[P.id];localStorage.setItem(ZKEY,JSON.stringify(m))}renderPJ()});
+    $('pjDel').onclick=e=>confirm2(e.target,'',()=>pjDelete(P));
     if(T)partEdit(P,T,$('ptEd'));return}
 }
 function partEdit(P,T,el){
