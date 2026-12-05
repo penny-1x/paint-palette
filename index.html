@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.54
+  バージョン: v0.55
   改変履歴:
+    v0.55 (2026-12-05) 写真の長押しで作るピンの部位名に「プロジェクト名＋番号」を自動で入力（番号は同じ形の名前の最大値＋1）
     v0.54 (2026-12-05) 部位の編集：上部の「閉じる」を削除し、下部に「調色する／色を追加／閉じる」を横に並べて配置
     v0.53 (2026-12-05) 写真の空き場所を長押しして指を放すと、その場所の色と「ピンを追加する／やり直す」を表示。追加したピンは色を取り出した状態で作成。色がまだない部位では「この色を探す」「調色する」を並べて表示し、「色を追加」は非表示。ベースの色がない場合の「調色する」は塗料を組み合わせて作る提案
     v0.52 (2026-12-05) 「調色する」で保存するときに「部位の色を置き換えますか？」を表示。置き換える（ベースの色を調色した色に交換）／部位に追加する／パレットに保存のみ／キャンセルから選択
@@ -130,7 +131,7 @@ nav button.on{outline:none;color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.54</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.55</small></h1><button id="helpBtn" aria-label="使い方を表示" title="使い方" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-weight:700;font-size:18px">？</button></header>
 
 <section id="v-home" class="on">
   <p class="st help">「プロジェクト」は前回見ていたプロジェクトを開きます。「色の登録」で塗料をパレットに追加します。下のタブからも各画面へ移動できます。</p>
@@ -894,7 +895,8 @@ function renderPJ(){
          m.addEventListener('pointerdown',ev=>ev.stopPropagation());F.appendChild(m);
          const close=()=>{m.remove();const mk=$('pinAddMk');if(mk)mk.remove()};
          $('pinAddNg').onclick=ev=>{ev.stopPropagation();close()};
-         $('pinAddOk').onclick=ev=>{ev.stopPropagation();const t={id:uid(),name:'',items:[],pos};if(h)t.tip=h;P.parts.push(t);pSave();PV.t=t.id;PV.open=null;PV.list=false;close();toast('ピンを追加しました');renderPJ()}});
+         $('pinAddOk').onclick=ev=>{ev.stopPropagation();const base=P.name||'部位',re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(\\d+)$'),no=Math.max(0,...P.parts.map(t=>{const m=re.exec(t.name||'');return m?+m[1]:0}))+1;
+         const t={id:uid(),name:base+no,items:[],pos};if(h)t.tip=h;P.parts.push(t);pSave();PV.t=t.id;PV.open=null;PV.list=false;close();toast('ピンを追加しました');renderPJ()}});
        F.addEventListener('pointercancel',clr);F.addEventListener('contextmenu',e=>e.preventDefault())}
       // ピン操作：長押しで移動モード→放して確定／動かさずに放すとメニュー。1回タッチは無反応
       $('pjFigW').querySelectorAll('[data-pin]').forEach(pin=>{let d=null;const T=P.parts.find(t=>t.id===pin.dataset.pin);
