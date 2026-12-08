@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.86
+  バージョン: v0.87
   改変履歴:
+    v0.87 (2026-12-08) テーマ変更：背景を濃いグレー、文字・罫線・帯を白に近いライトグレー、角丸を廃止、罫線を極細（0.5px）、アクセント色をネオンブルーに
     v0.86 (2026-12-08) トップ画面：プロジェクト一覧の上位4件を写真のサムネイル（プロジェクト名入り）で2×2に表示し、タップでそのプロジェクトを開く。「プロジェクトを再開」を削除。その下に「プロジェクト一覧」「色の登録」「調色」を同じ大きさで横に並べる
     v0.85 (2026-12-08) プロジェクト一覧：並び順の説明文を削除し、並び替えアイコンを見出しの？の左へ移動（＋は一覧の直上の右端のまま）
     v0.84 (2026-12-08) プロジェクト一覧：＋と並び替えのアイコンを見出しの枠の外（一覧の直上の右端）へ移動。トップのプロジェクトボタンを「プロジェクトを再開」（前回見ていたプロジェクトを開く）と「プロジェクト一覧」に分割
@@ -96,7 +97,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="調色パレット">
-<meta name="theme-color" content="#eef0f4">
+<meta name="theme-color" content="#2a2c30">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>調色パレット</title>
@@ -243,10 +244,39 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 .toast{display:flex;align-items:center;gap:8px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .toast.show{transform:translate(-50%,0)}
 .toast .ti{display:inline-flex;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;background:#2e9d5b;color:#fff}.toast.warn .ti{background:#d9822b}
+/* ---- テーマ「ダーク・角なし・極細罫線・ネオンブルー」（v0.87） ---- */
+:root{color-scheme:dark;--bg:#2a2c30;--card:#2a2c30;--card2:#33353a;--ink:#e4e6ea;--sub:#a3a7ae;--soft:#36383d;--line:#d9dce1;--line2:#d9dce1;--acc:#1fd1ff;--onacc:#0b0d10;--hair:.5px;--sh:none}
+*:not(#\_),*:not(#\_)::before,*:not(#\_)::after{border-radius:0!important}
+.svw b:not(#\_),#hue:not(#\_)::-webkit-slider-thumb,.hueR:not(#\_)::-webkit-slider-thumb,.toast .ti:not(#\_),#cpX:not(#\_),#camMk:not(#\_){border-radius:50%!important}
+.card,.item{background:var(--card)!important;border:var(--hair) solid var(--line)!important;box-shadow:none!important}
+button:not(.pin),.btn{background:var(--soft);border:var(--hair) solid var(--line);color:var(--ink)}
+button.pri,.opt input:checked+span{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--onacc)!important}
+button.pri:active{background:#00b4e6!important}
+input,select,textarea{background:var(--soft);border:var(--hair) solid var(--line);color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#7d828a}
+.opt span{background:var(--soft);border:var(--hair) solid var(--line)}
+.home button,.home .tile{border:var(--hair) solid var(--line);box-shadow:none}
+.home button{background:var(--card)}
+nav{background:rgba(42,44,48,.94);box-shadow:none;border-top:var(--hair) solid var(--line)}
+nav button:not(.pin){border:0!important;background:none!important}
+.pjHead{background:var(--line);color:var(--bg)}
+.pjHead label{color:var(--bg)}.pjHead i{background:var(--bg)}
+.pjHead input{color:var(--bg)}.pjHead input:focus-visible{box-shadow:inset 0 -1px 0 var(--bg)}
+.pjHead .hdBtn{color:var(--bg)!important;border:0!important}
+.seg{background:var(--soft);border:var(--hair) solid var(--line)}.seg button{border:0!important}.seg button.on{background:var(--bg)!important;color:var(--acc)!important}
+.mnu,.pop,#ptSheet,#askOv .card,#repOv .card,#cpOv .card{background:var(--card2)!important;border:var(--hair) solid var(--line)!important;box-shadow:0 12px 32px rgba(0,0,0,.55)!important}
+.pop::before{background:var(--card2)!important;border-left:var(--hair) solid var(--line)!important;border-top:var(--hair) solid var(--line)!important}
+.toast{background:var(--line);color:var(--bg);border:0}
+body.hlp .help,.tgt{background:rgba(31,209,255,.12)!important}
+.item.pinned{box-shadow:inset 3px 0 0 var(--acc)!important}
+.item.lift{background:#33363c!important;box-shadow:0 0 0 1px var(--acc),0 16px 36px rgba(0,0,0,.5)!important}
+.chip,.cmp i,.catres i{box-shadow:inset 0 0 0 var(--hair) var(--line)}
+.grab i{background:var(--line)}
+.hq{border:var(--hair) solid var(--line)!important}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.86</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.87</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
