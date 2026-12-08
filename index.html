@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.83
+  バージョン: v0.84
   改変履歴:
+    v0.84 (2026-12-08) プロジェクト一覧：＋と並び替えのアイコンを見出しの枠の外（一覧の直上の右端）へ移動。トップのプロジェクトボタンを「プロジェクトを再開」（前回見ていたプロジェクトを開く）と「プロジェクト一覧」に分割
     v0.83 (2026-12-08) プロジェクト一覧：ピン留めの印（📌と文字）を削除し、ピン留めした行の左端をアクセント色に。並び替え中は行が浮き上がって指に付いて動き、ほかの行が滑らかに入れ替わり、他の行を薄く表示。「新規追加」の切り替えを削除し、右上に四角い＋ボタン（押すと新規追加画面、戻るボタン付き）
     v0.82 (2026-12-08) プロジェクト画面を「一覧」と「新規追加」の2画面に分割。一覧は最近見た順が初期値で、右上の並び替えアイコンから名前順・登録日順・更新日順・手動を選択。長押しして放すメニューに「ピン留め／解除」（ピン留めは常に最上位）。長押ししたままドラッグで手動並び替え。右上の？に使い方
     v0.81 (2026-12-05) 候補の色見本（目指す色と予想の色）を大きく表示（横に接した2色の帯、高さ64px）。候補は最初に3件だけ表示し、「さらに3件表示」で追加表示（色を探す・調色パネル・調色画面）。計算する候補は最大12件に
@@ -181,7 +182,7 @@ nav{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop
 nav button:not(.pin){background:none;border:0;color:var(--sub);font-weight:500}
 nav button.on{color:var(--acc);font-weight:700;box-shadow:none}
 .home button{background:var(--card);border:0;border-radius:16px;font-weight:700;box-shadow:var(--sh)}
-.home button[data-go=pj]{background:var(--acc);color:#fff}.home button[data-go=pj] small{color:rgba(255,255,255,.85)}
+.homeRow{display:grid;grid-template-columns:1fr 1fr;gap:14px}.home button#homeResume{background:var(--acc);color:#fff}.home button#homeResume small{color:rgba(255,255,255,.85)}.home button#homeResume:disabled{opacity:.5}.homeRow button{font-size:19px!important}
 .toast{background:#1b1f29;border:0;color:#fff}
 body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
 .tgt{background:rgba(94,106,210,.1);border:0}
@@ -238,11 +239,11 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.83</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.84</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
-    <button data-go="pj">プロジェクト<small id="homePJ"></small></button>
+    <div class="homeRow"><button data-go="pj" id="homeResume"><span>プロジェクトを<br>再開</span><small id="homePJ"></small></button><button data-go="pjlist"><span>プロジェクト<br>一覧</span></button></div>
     <button data-go="reg">色の登録</button>
     <button data-go="mix">調色</button>
   </div>
@@ -486,7 +487,9 @@ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go)
 const VIEWS=['home','pal','reg','pj','mix'];
 // 画面移動：プロジェクト画面から離れるときは保存確認
 async function go(v){if(VIEWS.find(x=>$('v-'+x).classList.contains('on'))==='pj'&&v!=='pj'&&!(await pLeave()))return;
-  if(v==='pj'&&!PV.p){const l=localStorage.getItem('paintLastPJ');if(l&&PJ.some(p=>p.id===l))pOpen(l)}show(v)}
+  // プロジェクト一覧：開いているプロジェクトがあれば保存の確認をしてから一覧へ
+  if(v==='pjlist'){if(PV.p&&!(await pLeave()))return;PV={p:null,t:null,open:null};PB=null;PIMG=null;PJTAB='list';v='pj'}
+  else if(v==='pj'&&!PV.p){const l=localStorage.getItem('paintLastPJ');if(l&&PJ.some(p=>p.id===l))pOpen(l)}show(v)}
 // 使い方の吹き出し（ボタンの近くに表示。外を押すと閉じる）
 function popClose(){const p=$('pop');if(p)p.remove()}
 function showPop(btn,html){const was=$('pop')&&$('pop').dataset.for===btn.id;popClose();if(was)return;const r=btn.getBoundingClientRect(),p=document.createElement('div');p.id='pop';p.className='pop';p.dataset.for=btn.id;p.innerHTML=html;document.body.appendChild(p);
@@ -1166,7 +1169,7 @@ function askSave(name){return new Promise(ok=>{$('askTxt').textContent=`「${nam
 // プロジェクトから離れる前の確認。続行してよければtrue
 async function pLeave(){if(!pDirty())return true;const P=PJ.find(p=>p.id===PB.id),r=await askSave(P.name);
   if(r==='c')return false;if(r==='y'){if(!(await pCommit()))return false;toast('保存しました')}else{pRevert();toast('変更を破棄しました')}return true}
-function homeInfo(){const l=localStorage.getItem('paintLastPJ'),P=PJ.find(p=>p.id===(PV.p||l));$('homePJ').textContent=P?`前回：${P.name}`:''}
+function homeInfo(){const l=localStorage.getItem('paintLastPJ'),P=PJ.find(p=>p.id===(PV.p||l));$('homePJ').textContent=P?`前回：${P.name}`:'前回のプロジェクトはありません';$('homeResume').disabled=!P}
 let PV={p:null,t:null,open:null,place:null};let PJREN=null;// 一覧で名前を変更中のプロジェクト
 let PZ={z:1,tx:0,ty:0,p:null};
 // 写真は容量が大きいのでIndexedDBに保存（キー：プロジェクトID）
@@ -1193,7 +1196,8 @@ function renderPJ(){
       const add=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const now=Date.now(),np={id:uid(),name:n,parts:[],created:now,updated:now};PJ.unshift(np);pWrite();PJTAB='list';pOpen(np.id);pWrite();renderPJ()};
       $('pjAdd').onclick=add;$('pjNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});return}
     const LIST=pjSorted(),sk=PJSORT;
-    el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>プロジェクト一覧</h2><div style="display:flex;gap:8px;align-items:center"><button class="hq" id="pjSortBtn" aria-label="並び順" title="並び順">${SORTI}</button><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button><button class="pri addSq" data-seg="add" aria-label="新しいプロジェクトを追加" title="新しいプロジェクトを追加">＋</button></div></div><p class="st" style="margin:0">並び順：${PJSORTS[sk]}${PJ.some(p=>p.pinned)?'（左端が色付きの行はピン留め）':''}</p></div>`+
+    el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>プロジェクト一覧</h2><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button></div><p class="st" style="margin:0">並び順：${PJSORTS[sk]}${PJ.some(p=>p.pinned)?'（左端が色付きの行はピン留め）':''}</p></div>`+
+      `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:-2px 0 8px"><button class="hq" id="pjSortBtn" aria-label="並び順" title="並び順">${SORTI}</button><button class="pri addSq" data-seg="add" aria-label="新しいプロジェクトを追加" title="新しいプロジェクトを追加">＋</button></div>`+
       (PJ.length?`<div class="list" id="pjList" style="position:relative">${LIST.map(p=>`<div class="item${p.pinned?' pinned':''}" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
         <div data-th="${esc(p.id)}" style="width:56px;height:56px;border-radius:8px;overflow:hidden;flex:none;background:var(--soft);display:flex;flex-wrap:wrap;gap:2px;align-content:center;justify-content:center">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div>
         <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>ピン ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}${pjDateTxt(p,sk)}</small>`}</div>
