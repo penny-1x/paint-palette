@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.84
+  バージョン: v0.85
   改変履歴:
+    v0.85 (2026-12-08) プロジェクト一覧：並び順の説明文を削除し、並び替えアイコンを見出しの？の左へ移動（＋は一覧の直上の右端のまま）
     v0.84 (2026-12-08) プロジェクト一覧：＋と並び替えのアイコンを見出しの枠の外（一覧の直上の右端）へ移動。トップのプロジェクトボタンを「プロジェクトを再開」（前回見ていたプロジェクトを開く）と「プロジェクト一覧」に分割
     v0.83 (2026-12-08) プロジェクト一覧：ピン留めの印（📌と文字）を削除し、ピン留めした行の左端をアクセント色に。並び替え中は行が浮き上がって指に付いて動き、ほかの行が滑らかに入れ替わり、他の行を薄く表示。「新規追加」の切り替えを削除し、右上に四角い＋ボタン（押すと新規追加画面、戻るボタン付き）
     v0.82 (2026-12-08) プロジェクト画面を「一覧」と「新規追加」の2画面に分割。一覧は最近見た順が初期値で、右上の並び替えアイコンから名前順・登録日順・更新日順・手動を選択。長押しして放すメニューに「ピン留め／解除」（ピン留めは常に最上位）。長押ししたままドラッグで手動並び替え。右上の？に使い方
@@ -239,7 +240,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.84</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.85</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -1196,8 +1197,8 @@ function renderPJ(){
       const add=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const now=Date.now(),np={id:uid(),name:n,parts:[],created:now,updated:now};PJ.unshift(np);pWrite();PJTAB='list';pOpen(np.id);pWrite();renderPJ()};
       $('pjAdd').onclick=add;$('pjNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});return}
     const LIST=pjSorted(),sk=PJSORT;
-    el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>プロジェクト一覧</h2><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button></div><p class="st" style="margin:0">並び順：${PJSORTS[sk]}${PJ.some(p=>p.pinned)?'（左端が色付きの行はピン留め）':''}</p></div>`+
-      `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:-2px 0 8px"><button class="hq" id="pjSortBtn" aria-label="並び順" title="並び順">${SORTI}</button><button class="pri addSq" data-seg="add" aria-label="新しいプロジェクトを追加" title="新しいプロジェクトを追加">＋</button></div>`+
+    el.innerHTML=seg+`<div class="card"><div class="hrow" style="margin:0"><h2>プロジェクト一覧</h2><div style="display:flex;gap:8px;align-items:center"><button class="hq" id="pjSortBtn" aria-label="並び順（今：${PJSORTS[sk]}）" title="並び順（今：${PJSORTS[sk]}）">${SORTI}</button><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button></div></div></div>`+
+      `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:-2px 0 8px"><button class="pri addSq" data-seg="add" aria-label="新しいプロジェクトを追加" title="新しいプロジェクトを追加">＋</button></div>`+
       (PJ.length?`<div class="list" id="pjList" style="position:relative">${LIST.map(p=>`<div class="item${p.pinned?' pinned':''}" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
         <div data-th="${esc(p.id)}" style="width:56px;height:56px;border-radius:8px;overflow:hidden;flex:none;background:var(--soft);display:flex;flex-wrap:wrap;gap:2px;align-content:center;justify-content:center">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div>
         <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>ピン ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}${pjDateTxt(p,sk)}</small>`}</div>
