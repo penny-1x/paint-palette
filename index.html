@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.85
+  バージョン: v0.86
   改変履歴:
+    v0.86 (2026-12-08) トップ画面：プロジェクト一覧の上位4件を写真のサムネイル（プロジェクト名入り）で2×2に表示し、タップでそのプロジェクトを開く。「プロジェクトを再開」を削除。その下に「プロジェクト一覧」「色の登録」「調色」を同じ大きさで横に並べる
     v0.85 (2026-12-08) プロジェクト一覧：並び順の説明文を削除し、並び替えアイコンを見出しの？の左へ移動（＋は一覧の直上の右端のまま）
     v0.84 (2026-12-08) プロジェクト一覧：＋と並び替えのアイコンを見出しの枠の外（一覧の直上の右端）へ移動。トップのプロジェクトボタンを「プロジェクトを再開」（前回見ていたプロジェクトを開く）と「プロジェクト一覧」に分割
     v0.83 (2026-12-08) プロジェクト一覧：ピン留めの印（📌と文字）を削除し、ピン留めした行の左端をアクセント色に。並び替え中は行が浮き上がって指に付いて動き、ほかの行が滑らかに入れ替わり、他の行を薄く表示。「新規追加」の切り替えを削除し、右上に四角い＋ボタン（押すと新規追加画面、戻るボタン付き）
@@ -183,7 +184,12 @@ nav{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop
 nav button:not(.pin){background:none;border:0;color:var(--sub);font-weight:500}
 nav button.on{color:var(--acc);font-weight:700;box-shadow:none}
 .home button{background:var(--card);border:0;border-radius:16px;font-weight:700;box-shadow:var(--sh)}
-.homeRow{display:grid;grid-template-columns:1fr 1fr;gap:14px}.home button#homeResume{background:var(--acc);color:#fff}.home button#homeResume small{color:rgba(255,255,255,.85)}.home button#homeResume:disabled{opacity:.5}.homeRow button{font-size:19px!important}
+.homeTiles{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.home .tile{position:relative;min-height:110px;height:110px;padding:0;overflow:hidden;border-radius:16px;background:var(--soft);display:block}
+.tileImg{position:absolute;inset:0;background:var(--soft) center/cover no-repeat}
+.tileName{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;font-size:15px;font-weight:700;color:#fff;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.65));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tileEmpty{grid-column:1/-1;margin:0;text-align:center;color:var(--sub);font-size:14px;line-height:1.7}
+.homeBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.homeBtns button{min-height:88px!important;font-size:15px!important;line-height:1.35;padding:0 4px}
 .toast{background:#1b1f29;border:0;color:#fff}
 body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
 .tgt{background:rgba(94,106,210,.1);border:0}
@@ -240,13 +246,12 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.85</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.86</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
-    <div class="homeRow"><button data-go="pj" id="homeResume"><span>プロジェクトを<br>再開</span><small id="homePJ"></small></button><button data-go="pjlist"><span>プロジェクト<br>一覧</span></button></div>
-    <button data-go="reg">色の登録</button>
-    <button data-go="mix">調色</button>
+    <div id="homeTiles" class="homeTiles"></div>
+    <div class="homeBtns"><button data-go="pjlist"><span>プロジェクト<br>一覧</span></button><button data-go="reg"><span>色の<br>登録</span></button><button data-go="mix">調色</button></div>
   </div>
 </section>
 
@@ -1170,7 +1175,11 @@ function askSave(name){return new Promise(ok=>{$('askTxt').textContent=`「${nam
 // プロジェクトから離れる前の確認。続行してよければtrue
 async function pLeave(){if(!pDirty())return true;const P=PJ.find(p=>p.id===PB.id),r=await askSave(P.name);
   if(r==='c')return false;if(r==='y'){if(!(await pCommit()))return false;toast('保存しました')}else{pRevert();toast('変更を破棄しました')}return true}
-function homeInfo(){const l=localStorage.getItem('paintLastPJ'),P=PJ.find(p=>p.id===(PV.p||l));$('homePJ').textContent=P?`前回：${P.name}`:'前回のプロジェクトはありません';$('homeResume').disabled=!P}
+// トップ：プロジェクト一覧の上位4件をサムネイルで表示（タップで開く）
+function homeInfo(){const T=pjSorted().slice(0,4),el=$('homeTiles');
+  el.innerHTML=T.length?T.map(p=>`<button class="tile" data-hp="${esc(p.id)}" aria-label="${esc(p.name)}を開く"><span class="tileImg" data-hth="${esc(p.id)}"></span><span class="tileName">${esc(p.name)}</span></button>`).join(''):'<div class="card tileEmpty">プロジェクトはまだありません。<br>「プロジェクト一覧」の＋から作成できます。</div>';
+  el.querySelectorAll('[data-hth]').forEach(async t=>{const src=await pjImg(t.dataset.hth);if(src)t.style.backgroundImage=`url("${src}")`});
+  el.querySelectorAll('[data-hp]').forEach(b=>b.onclick=async()=>{const id=b.dataset.hp;if(PV.p&&PV.p!==id&&!(await pLeave()))return;if(PV.p!==id)pOpen(id);show('pj')})}
 let PV={p:null,t:null,open:null,place:null};let PJREN=null;// 一覧で名前を変更中のプロジェクト
 let PZ={z:1,tx:0,ty:0,p:null};
 // 写真は容量が大きいのでIndexedDBに保存（キー：プロジェクトID）
