@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.82
+  バージョン: v0.83
   改変履歴:
+    v0.83 (2026-12-08) プロジェクト一覧：ピン留めの印（📌と文字）を削除し、ピン留めした行の左端をアクセント色に。並び替え中は行が浮き上がって指に付いて動き、ほかの行が滑らかに入れ替わり、他の行を薄く表示。「新規追加」の切り替えを削除し、右上に四角い＋ボタン（押すと新規追加画面、戻るボタン付き）
     v0.82 (2026-12-08) プロジェクト画面を「一覧」と「新規追加」の2画面に分割。一覧は最近見た順が初期値で、右上の並び替えアイコンから名前順・登録日順・更新日順・手動を選択。長押しして放すメニューに「ピン留め／解除」（ピン留めは常に最上位）。長押ししたままドラッグで手動並び替え。右上の？に使い方
     v0.81 (2026-12-05) 候補の色見本（目指す色と予想の色）を大きく表示（横に接した2色の帯、高さ64px）。候補は最初に3件だけ表示し、「さらに3件表示」で追加表示（色を探す・調色パネル・調色画面）。計算する候補は最大12件に
     v0.80 (2026-12-05) 色の調整画面：十字の中心（今の色・調整中の色との境目）を画面の左右中央に移動。画像の拡大と十字の大きさを3倍に（高さは変更なし）
@@ -212,6 +213,11 @@ body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
 .bandLb{font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.85);color:#1b1f29}
 /* ---- プロジェクト画面の切り替え（v0.82） ---- */
 .seg{display:flex;gap:4px;padding:4px;margin-bottom:12px;border-radius:12px;background:var(--soft)}.seg button{flex:1;min-height:40px;background:transparent!important;font-weight:600;color:var(--sub)!important}.seg button.on{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(20,25,40,.12)}
+.addSq{width:44px;height:44px;min-height:44px!important;padding:0!important;border-radius:10px!important;font-size:26px;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.item.pinned{box-shadow:inset 5px 0 0 var(--acc),var(--sh)}
+/* 並び替え中：持ち上げた行は指に付いて動き、ほかの行は薄く */
+#pjList.sorting .item:not(.lift){opacity:.55;transition:transform .18s ease,opacity .15s}
+.item.lift{position:relative;z-index:10;transform-origin:center;box-shadow:0 0 0 2px var(--acc),0 16px 36px rgba(20,25,40,.28)!important;background:#f4f5ff!important;transition:box-shadow .15s,background .15s}
 /* ---- 操作感（v0.64） ---- */
 button:not(.pin),.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
 button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
@@ -232,7 +238,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.82</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.83</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -683,15 +689,19 @@ function pjListBind(){const L=$('pjList');if(!L)return;
   let st=null;
   L.querySelectorAll('[data-p]').forEach(row=>{
     row.addEventListener('contextmenu',e=>e.preventDefault());
-    row.addEventListener('pointerdown',e=>{if(PJREN)return;menuClose();st={row,id:row.dataset.p,x:e.clientX,y:e.clientY,fired:false,drag:false,t:setTimeout(()=>{if(!st)return;st.fired=true;row.style.boxShadow='0 6px 18px rgba(0,0,0,.25)';row.style.transform='scale(1.02)';if(navigator.vibrate)navigator.vibrate(15)},450)};document.addEventListener('pointermove',mv);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
+    row.addEventListener('pointerdown',e=>{if(PJREN)return;menuClose();st={row,id:row.dataset.p,x:e.clientX,y:e.clientY,fired:false,drag:false,t:setTimeout(()=>{if(!st)return;st.fired=true;row.classList.add('lift');row.style.transform='scale(1.04)';if(navigator.vibrate)navigator.vibrate(15)},450)};document.addEventListener('pointermove',mv);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end)});
     // 移動・指を放すは画面全体で受け取る（行を並べ替えると行の受け取りが切れるため）
     const mv=e=>{if(!st||st.row!==row)return;const d=Math.hypot(e.clientX-st.x,e.clientY-st.y);
       if(!st.fired){if(d>8){clearTimeout(st.t);st=null}return}
-      if(d>6)st.drag=true;if(!st.drag)return;row.style.opacity='.7';
-      // 指の位置に合わせて行を入れ替える
+      if(d>6&&!st.drag){st.drag=true;L.classList.add('sorting');row.style.transform='';st.top0=row.getBoundingClientRect().top;st.gy=e.clientY-st.top0}if(!st.drag)return;
+      // 指の位置に合わせて行を入れ替える（ほかの行は滑らかに動かす）
       const rows=[...L.querySelectorAll('[data-p]')].filter(r=>r!==row),tg=rows.find(r=>{const b=r.getBoundingClientRect();return e.clientY<b.top+b.height/2});
-      if(tg){if(tg!==row.nextElementSibling)L.insertBefore(row,tg)}else if(L.lastElementChild!==row)L.appendChild(row)};
-    const end=e=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);if(!st||st.row!==row)return;clearTimeout(st.t);const s0=st;st=null;row.style.transform=row.style.boxShadow=row.style.opacity='';
+      const need=tg?tg!==row.nextElementSibling:[...L.querySelectorAll('[data-p]')].pop()!==row;
+      if(need){const before=new Map(rows.map(r=>[r,r.getBoundingClientRect().top]));if(tg)L.insertBefore(row,tg);else{const last=[...L.querySelectorAll('[data-p]')].pop();last.after(row)}
+        rows.forEach(r=>{const dy=before.get(r)-r.getBoundingClientRect().top;if(dy){r.style.transition='none';r.style.transform=`translateY(${dy}px)`;requestAnimationFrame(()=>{r.style.transition='';r.style.transform=''})}})}
+      // 持ち上げた行は指に付いて動く
+      row.style.transform='none';const nat=row.getBoundingClientRect().top;row.style.transform=`translateY(${e.clientY-st.gy-nat}px) scale(1.04)`};
+    const end=e=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);if(!st||st.row!==row)return;clearTimeout(st.t);const s0=st;st=null;row.classList.remove('lift');L.classList.remove('sorting');row.style.transform=row.style.boxShadow=row.style.opacity='';L.querySelectorAll('[data-p]').forEach(r=>{r.style.transform='';r.style.transition=''});
       if(e.type==='pointercancel')return;
       if(s0.drag){const ids=[...L.querySelectorAll('[data-p]')].map(r=>r.dataset.p);PJ.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));pWrite();const was=PJSORT;pjSetSort('manual');renderPJ();toast(was==='manual'?'並べ替えました':'並べ替えました（並び順を「手動」に切り替え）');return}
       if(s0.fired){const P=PJ.find(p=>p.id===s0.id),lr=L.getBoundingClientRect(),rr=row.getBoundingClientRect(),m=document.createElement('div');m.id='pjMenu';
@@ -725,7 +735,7 @@ $('regBack').onclick=()=>{if(editId&&REGFROM){const f=REGFROM;REGFROM=null;reset
 
 // ---- 使い方（各画面の？で吹き出し表示） ----
 const HELP={
- pjlist:`<h3>プロジェクト一覧</h3><ul><li>1回押す：プロジェクトを開く</li><li>長押しして放す：「編集・ピン留め・削除」のメニュー</li><li>長押ししたままドラッグ：並べ替え（並び順は「手動」に切り替わる）</li><li>ペンのアイコン：名前を変更</li></ul><h3>並び順（右上のアイコン）</h3><ul><li>最近見た順（初期値）／名前順／登録日順／更新日順／手動</li><li>ピン留めしたプロジェクトは、どの並び順でも常に一番上</li></ul><h3>新規追加</h3><ul><li>上の「新規追加」で名前を入れて作成</li></ul>`,
+ pjlist:`<h3>プロジェクト一覧</h3><ul><li>右上の＋：新しいプロジェクトを追加</li><li>1回押す：プロジェクトを開く</li><li>長押しして放す：「編集・ピン留め・削除」のメニュー</li><li>長押ししたままドラッグ：並べ替え（並び順は「手動」に切り替わる）</li><li>ペンのアイコン：名前を変更</li></ul><h3>並び順（右上のアイコン）</h3><ul><li>最近見た順（初期値）／名前順／登録日順／更新日順／手動</li><li>ピン留めしたプロジェクトは、どの並び順でも常に一番上（行の左端が色付き）</li></ul>`,
  pj:`<h3>使い方</h3><ol><li>画像を追加</li><li>ピンを追加したい場所を長押しして、ピンを追加する</li><li>ピンに色を登録する</li></ol>
   <h3>ピンの操作</h3><ul><li>写真の空き場所を長押しして放す：その場所の色と「ピンを追加する／やり直す」を表示</li><li>ピンを長押し：移動（指を放すと確定）</li><li>ピンを長押しして動かさずに放す：「編集・削除・複製」</li></ul>
   <h3>写真の操作</h3><ul><li>2本指で拡大縮小、拡大中は1本指で移動（拡大の状態は記憶）</li><li>絵のアイコン：写真を入れ替え（ピンはそのまま）</li></ul>
@@ -1177,16 +1187,16 @@ function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';btn.st
 function renderPJ(){
   const el=$('pjBody'),P=PJ.find(p=>p.id===PV.p),T=P&&P.parts.find(t=>t.id===PV.t);
   if(!P){PV={p:null,t:null,open:null};
-    const seg=`<div class="seg"><button data-seg="list"${PJTAB==='list'?' class="on"':''}>プロジェクト一覧</button><button data-seg="add"${PJTAB==='add'?' class="on"':''}>新規追加</button></div>`;
-    if(PJTAB==='add'){el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>新しいプロジェクト</h2></div><label for="pjNew">プロジェクト名</label><input id="pjNew" placeholder="例：ロボット" enterkeyhint="done"><button class="pri" id="pjAdd" style="width:100%;margin-top:12px">追加して開く</button><p class="st" style="margin-top:8px">追加すると、そのプロジェクトの画面が開きます。続けて写真を設定してください。</p></div>`;
+    const seg='';
+    if(PJTAB==='add'){el.innerHTML=`<div class="row" style="margin-bottom:10px"><button data-seg="list">← 一覧に戻る</button></div><div class="card"><div class="hrow"><h2>新しいプロジェクト</h2></div><label for="pjNew">プロジェクト名</label><input id="pjNew" placeholder="例：ロボット" enterkeyhint="done"><button class="pri" id="pjAdd" style="width:100%;margin-top:12px">追加して開く</button><p class="st" style="margin-top:8px">追加すると、そのプロジェクトの画面が開きます。続けて写真を設定してください。</p></div>`;
       el.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{PJTAB=b.dataset.seg;renderPJ()});
       const add=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const now=Date.now(),np={id:uid(),name:n,parts:[],created:now,updated:now};PJ.unshift(np);pWrite();PJTAB='list';pOpen(np.id);pWrite();renderPJ()};
       $('pjAdd').onclick=add;$('pjNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});return}
     const LIST=pjSorted(),sk=PJSORT;
-    el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>プロジェクト一覧</h2><div style="display:flex;gap:6px"><button class="hq" id="pjSortBtn" aria-label="並び順" title="並び順">${SORTI}</button><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button></div></div><p class="st" style="margin:0">並び順：${PJSORTS[sk]}</p></div>`+
-      (PJ.length?`<div class="list" id="pjList" style="position:relative">${LIST.map(p=>`<div class="item" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
+    el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>プロジェクト一覧</h2><div style="display:flex;gap:8px;align-items:center"><button class="hq" id="pjSortBtn" aria-label="並び順" title="並び順">${SORTI}</button><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button><button class="pri addSq" data-seg="add" aria-label="新しいプロジェクトを追加" title="新しいプロジェクトを追加">＋</button></div></div><p class="st" style="margin:0">並び順：${PJSORTS[sk]}${PJ.some(p=>p.pinned)?'（左端が色付きの行はピン留め）':''}</p></div>`+
+      (PJ.length?`<div class="list" id="pjList" style="position:relative">${LIST.map(p=>`<div class="item${p.pinned?' pinned':''}" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
         <div data-th="${esc(p.id)}" style="width:56px;height:56px;border-radius:8px;overflow:hidden;flex:none;background:var(--soft);display:flex;flex-wrap:wrap;gap:2px;align-content:center;justify-content:center">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div>
-        <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>${p.pinned?'<span style="color:var(--acc);font-weight:700">📌 ピン留め</span>・':''}ピン ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}${pjDateTxt(p,sk)}</small>`}</div>
+        <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>ピン ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}${pjDateTxt(p,sk)}</small>`}</div>
         ${PJREN===p.id?'':`<button data-ren="${esc(p.id)}" aria-label="プロジェクト名を編集" title="プロジェクト名を編集" style="width:40px;height:40px;min-height:40px;padding:0;flex:none">${PEN}</button>`}</div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>「新規追加」から作成してください。</div>`);
     el.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{PJTAB=b.dataset.seg;renderPJ()});
     $('pjSortBtn').onclick=()=>pjSortMenu();
