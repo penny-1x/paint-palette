@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.81
+  バージョン: v0.82
   改変履歴:
+    v0.82 (2026-12-08) プロジェクト画面を「一覧」と「新規追加」の2画面に分割。一覧は最近見た順が初期値で、右上の並び替えアイコンから名前順・登録日順・更新日順・手動を選択。長押しして放すメニューに「ピン留め／解除」（ピン留めは常に最上位）。長押ししたままドラッグで手動並び替え。右上の？に使い方
     v0.81 (2026-12-05) 候補の色見本（目指す色と予想の色）を大きく表示（横に接した2色の帯、高さ64px）。候補は最初に3件だけ表示し、「さらに3件表示」で追加表示（色を探す・調色パネル・調色画面）。計算する候補は最大12件に
     v0.80 (2026-12-05) 色の調整画面：十字の中心（今の色・調整中の色との境目）を画面の左右中央に移動。画像の拡大と十字の大きさを3倍に（高さは変更なし）
     v0.79 (2026-12-05) 色の調整画面の上部を1枚の表示に変更：取った場所の画像を大きく表示し、十字の中心から右側に「今の色」（上）と「調整中の色」（下）を枠線なしで接して表示
@@ -209,6 +210,8 @@ body.hlp .help{background:rgba(94,106,210,.1)!important;border:0}
 .cpLb{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.85);color:#1b1f29}
 #cpCmp.noimg #cpOld,#cpCmp.noimg #cpNew{left:0!important;right:auto!important;width:50%;height:100%!important;top:0!important;bottom:auto!important}#cpCmp.noimg #cpNew{left:50%!important}#cpCmp.noimg #cpX,#cpCmp.noimg #cpSrc{display:none!important}#cpCmp.noimg{height:110px!important}
 .bandLb{font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.85);color:#1b1f29}
+/* ---- プロジェクト画面の切り替え（v0.82） ---- */
+.seg{display:flex;gap:4px;padding:4px;margin-bottom:12px;border-radius:12px;background:var(--soft)}.seg button{flex:1;min-height:40px;background:transparent!important;font-weight:600;color:var(--sub)!important}.seg button.on{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(20,25,40,.12)}
 /* ---- 操作感（v0.64） ---- */
 button:not(.pin),.btn,.item{transition:transform .12s ease,background .15s,border-color .15s}
 button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(.97)}
@@ -229,7 +232,7 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.81</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.82</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -654,13 +657,27 @@ $('cpHex').oninput=e=>{const v=e.target.value.trim();if(/^#?[0-9a-f]{6}$/i.test(
 {const c=$('cpSv');let dn=false;const mv=e=>{const r=c.getBoundingClientRect();CP.s=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));CP.v=Math.min(1,Math.max(0,1-(e.clientY-r.top)/r.height));cpDraw();cpShow()};
   c.addEventListener('pointerdown',e=>{dn=true;c.setPointerCapture(e.pointerId);mv(e)});c.addEventListener('pointermove',e=>dn&&mv(e));c.addEventListener('pointerup',()=>dn=false);c.addEventListener('pointercancel',()=>dn=false)}
 
+// ---- プロジェクト一覧の並び順（ピン留めは常に上） ----
+let PJTAB='list';
+const PJSORTS={viewed:'最近見た順',name:'名前順',created:'登録日順（新しい順）',updated:'更新日順（新しい順）',manual:'手動'};
+let PJSORT=(()=>{try{return localStorage.getItem('paintPJSort')||'viewed'}catch(e){return'viewed'}})();if(!PJSORTS[PJSORT])PJSORT='viewed';
+function pjSetSort(k){PJSORT=k;try{localStorage.setItem('paintPJSort',k)}catch(e){}}
+const SORTI='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>';
+function pjSorted(){const idx=new Map(PJ.map((p,i)=>[p.id,i])),t=(p,k)=>p[k]||0,f={viewed:(a,b)=>t(b,'viewed')-t(a,'viewed')||idx.get(a.id)-idx.get(b.id),name:(a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true}),
+  created:(a,b)=>t(b,'created')-t(a,'created')||idx.get(a.id)-idx.get(b.id),updated:(a,b)=>t(b,'updated')-t(a,'updated')||idx.get(a.id)-idx.get(b.id),manual:(a,b)=>idx.get(a.id)-idx.get(b.id)}[PJSORT];
+  return [...PJ].sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||f(a,b))}
+function pjDateTxt(p,k){const v=k==='created'?p.created:k==='updated'?p.updated:k==='viewed'?p.viewed:0;if(!v)return'';const d=new Date(v);return `・${{created:'登録',updated:'更新',viewed:'閲覧'}[k]} ${d.getMonth()+1}/${d.getDate()}`}
+function pjSortMenu(){const old=$('sortMenu');if(old){old.remove();return}const b=$('pjSortBtn').getBoundingClientRect(),m=document.createElement('div');m.id='sortMenu';m.className='mnu';m.style.right=(innerWidth-b.right)+'px';m.style.top=(b.bottom+6)+'px';
+  m.innerHTML=Object.entries(PJSORTS).map(([k,v])=>`<button data-k="${k}"${k===PJSORT?' class="pri"':''}>${v}</button>`).join('')+'<p class="st" style="margin:4px 6px 0;font-size:12px">ピン留めしたプロジェクトは常に一番上です</p>';document.body.appendChild(m);
+  m.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{pjSetSort(x.dataset.k);m.remove();renderPJ()});
+  setTimeout(()=>{const f=ev=>{if(!$('sortMenu')){document.removeEventListener('pointerdown',f,true);return}if(!ev.target.closest('#sortMenu,#pjSortBtn')){m.remove();document.removeEventListener('pointerdown',f,true)}};document.addEventListener('pointerdown',f,true)})}
 // ---- プロジェクト一覧：サムネイル・名前の変更・長押しメニュー・並べ替え ----
 function pjDelete(P){IDB.del(P.id).catch(()=>{});delete imgCache[P.id];PJ=PJ.filter(p=>p!==P);if(PB&&PB.id===P.id){PB=null;PIMG=null}pWrite();if(PV.p===P.id)PV.p=null;
   if(localStorage.getItem('paintLastPJ')===P.id)localStorage.removeItem('paintLastPJ');{const m=zMap();delete m[P.id];localStorage.setItem(ZKEY,JSON.stringify(m))}renderPJ();toast('プロジェクトを削除しました')}
 function pjListBind(){const L=$('pjList');if(!L)return;
   L.querySelectorAll('[data-th]').forEach(async t=>{const src=await pjImg(t.dataset.th);if(src)t.innerHTML=`<img src="${src}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block">`});
   L.querySelectorAll('[data-ren]').forEach(b=>{b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=e=>{e.stopPropagation();PJREN=b.dataset.ren;renderPJ();const i=document.querySelector(`[data-rn="${b.dataset.ren}"]`);if(i){i.focus();i.select()}}});
-  L.querySelectorAll('[data-rn]').forEach(i=>{const ok=()=>{const v=i.value.trim(),p=PJ.find(x=>x.id===i.dataset.rn);if(!v){toast('プロジェクト名を入力してください');return}if(p){p.name=v;pWrite()}PJREN=null;renderPJ();toast('名前を変更しました')};
+  L.querySelectorAll('[data-rn]').forEach(i=>{const ok=()=>{const v=i.value.trim(),p=PJ.find(x=>x.id===i.dataset.rn);if(!v){toast('プロジェクト名を入力してください');return}if(p){p.name=v;p.updated=Date.now();pWrite()}PJREN=null;renderPJ();toast('名前を変更しました')};
     i.addEventListener('pointerdown',e=>e.stopPropagation());i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}});const b=L.querySelector(`[data-rok="${i.dataset.rn}"]`);b.addEventListener('pointerdown',e=>e.stopPropagation());b.onclick=e=>{e.stopPropagation();ok()}});
   const menuClose=()=>{const m=$('pjMenu');if(m)m.remove()};
   let st=null;
@@ -676,14 +693,15 @@ function pjListBind(){const L=$('pjList');if(!L)return;
       if(tg){if(tg!==row.nextElementSibling)L.insertBefore(row,tg)}else if(L.lastElementChild!==row)L.appendChild(row)};
     const end=e=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);if(!st||st.row!==row)return;clearTimeout(st.t);const s0=st;st=null;row.style.transform=row.style.boxShadow=row.style.opacity='';
       if(e.type==='pointercancel')return;
-      if(s0.drag){const ids=[...L.querySelectorAll('[data-p]')].map(r=>r.dataset.p);PJ.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));pWrite();toast('並べ替えました');return}
+      if(s0.drag){const ids=[...L.querySelectorAll('[data-p]')].map(r=>r.dataset.p);PJ.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));pWrite();const was=PJSORT;pjSetSort('manual');renderPJ();toast(was==='manual'?'並べ替えました':'並べ替えました（並び順を「手動」に切り替え）');return}
       if(s0.fired){const P=PJ.find(p=>p.id===s0.id),lr=L.getBoundingClientRect(),rr=row.getBoundingClientRect(),m=document.createElement('div');m.id='pjMenu';
         m.style.cssText=`position:absolute;z-index:5;display:flex;gap:6px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.3);right:8px;top:${rr.bottom-lr.top-6}px`;
-        m.innerHTML='<button data-m="e" style="min-height:40px">編集</button><button data-m="d" style="min-height:40px" aria-label="プロジェクトを削除" title="プロジェクトを削除">'+TRASH+'</button>';
+        m.innerHTML='<button data-m="e" style="min-height:40px">編集</button><button data-m="p" style="min-height:40px">'+(P.pinned?'ピン留めを外す':'ピン留め')+'</button><button data-m="d" style="min-height:40px" aria-label="プロジェクトを削除" title="プロジェクトを削除">'+TRASH+'</button>';
         m.addEventListener('pointerdown',ev=>ev.stopPropagation());L.appendChild(m);
         // メニューの外を押したら閉じる
         setTimeout(()=>{const f=ev=>{if(!$('pjMenu')){document.removeEventListener('pointerdown',f,true);return}if(!ev.target.closest('#pjMenu')){menuClose();document.removeEventListener('pointerdown',f,true)}};document.addEventListener('pointerdown',f,true)});
         m.querySelector('[data-m=e]').onclick=()=>{menuClose();pOpen(P.id);renderPJ();scrollTo(0,0)};
+        m.querySelector('[data-m=p]').onclick=()=>{menuClose();P.pinned=!P.pinned;pWrite();renderPJ();toast(P.pinned?'ピン留めしました（常に一番上）':'ピン留めを外しました')};
         m.querySelector('[data-m=d]').onclick=ev=>confirm2(ev.currentTarget,'',()=>{menuClose();pjDelete(P)});return}
       pOpen(s0.id);renderPJ();scrollTo(0,0)};
   });
@@ -707,7 +725,7 @@ $('regBack').onclick=()=>{if(editId&&REGFROM){const f=REGFROM;REGFROM=null;reset
 
 // ---- 使い方（各画面の？で吹き出し表示） ----
 const HELP={
- pjlist:`<h3>プロジェクト一覧</h3><ul><li>名前を入れて「追加」で新しいプロジェクトを作成</li><li>1回押す：プロジェクトを開く</li><li>長押しして放す：「編集・削除」メニュー</li><li>長押ししたままドラッグ：並べ替え</li><li>ペンのアイコン：名前を変更</li></ul>`,
+ pjlist:`<h3>プロジェクト一覧</h3><ul><li>1回押す：プロジェクトを開く</li><li>長押しして放す：「編集・ピン留め・削除」のメニュー</li><li>長押ししたままドラッグ：並べ替え（並び順は「手動」に切り替わる）</li><li>ペンのアイコン：名前を変更</li></ul><h3>並び順（右上のアイコン）</h3><ul><li>最近見た順（初期値）／名前順／登録日順／更新日順／手動</li><li>ピン留めしたプロジェクトは、どの並び順でも常に一番上</li></ul><h3>新規追加</h3><ul><li>上の「新規追加」で名前を入れて作成</li></ul>`,
  pj:`<h3>使い方</h3><ol><li>画像を追加</li><li>ピンを追加したい場所を長押しして、ピンを追加する</li><li>ピンに色を登録する</li></ol>
   <h3>ピンの操作</h3><ul><li>写真の空き場所を長押しして放す：その場所の色と「ピンを追加する／やり直す」を表示</li><li>ピンを長押し：移動（指を放すと確定）</li><li>ピンを長押しして動かさずに放す：「編集・削除・複製」</li></ul>
   <h3>写真の操作</h3><ul><li>2本指で拡大縮小、拡大中は1本指で移動（拡大の状態は記憶）</li><li>絵のアイコン：写真を入れ替え（ピンはそのまま）</li></ul>
@@ -1127,11 +1145,11 @@ try{PJ=JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){PJ=[]}
 let PB=null,PIMG=null;const clone=o=>JSON.parse(JSON.stringify(o));
 const pWrite=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PJ.map(p=>PB&&p.id===PB.id?PB:p)))}catch(e){toast('保存に失敗しました')}};
 const pSave=pWrite;
-function pOpen(id){const P=PJ.find(p=>p.id===id);if(!P)return;PV={p:id,t:null,open:null,place:null};PB=clone(P);PIMG=null;try{localStorage.setItem('paintLastPJ',id)}catch(e){}}
+function pOpen(id){const P=PJ.find(p=>p.id===id);if(!P)return;PV={p:id,t:null,open:null,place:null};P.viewed=Date.now();PB=clone(P);pWrite();PIMG=null;try{localStorage.setItem('paintLastPJ',id)}catch(e){}}
 const pDirty=()=>{const P=PB&&PJ.find(p=>p.id===PB.id);return !!P&&(PIMG!==null||JSON.stringify(P)!==JSON.stringify(PB))};
 async function pCommit(){const P=PB&&PJ.find(p=>p.id===PB.id);if(!P)return true;
   if(PIMG!==null){try{await IDB.put(P.id,PIMG);imgCache[P.id]=PIMG;PIMG=null}catch(e){toast('写真を保存できませんでした');return false}}
-  PB=clone(P);pWrite();return true}
+  P.updated=Date.now();PB=clone(P);pWrite();return true}
 function pRevert(){const i=PB?PJ.findIndex(p=>p.id===PB.id):-1;if(i>=0)PJ[i]=clone(PB);PIMG=null;PV.t=null;PV.place=null;PV.open=null}
 function askSave(name){return new Promise(ok=>{$('askTxt').textContent=`「${name}」に保存していない変更があります。`;$('askOv').hidden=false;
   const done=r=>{$('askOv').hidden=true;ok(r)};$('askY').onclick=()=>done('y');$('askN').onclick=()=>done('n');$('askC').onclick=()=>done('c')})}
@@ -1159,12 +1177,19 @@ function confirm2(btn,label,fn){if(btn.dataset.c!=='1'){btn.dataset.c='1';btn.st
 function renderPJ(){
   const el=$('pjBody'),P=PJ.find(p=>p.id===PV.p),T=P&&P.parts.find(t=>t.id===PV.t);
   if(!P){PV={p:null,t:null,open:null};
-    el.innerHTML=`<div class="card"><div class="hrow"><h2>プロジェクト</h2><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button></div><div class="row"><input id="pjNew" placeholder="例：ロボット" style="flex:1"><button class="pri" id="pjAdd">追加</button></div></div>`+
-      (PJ.length?`<div class="list" id="pjList" style="position:relative">${PJ.map(p=>`<div class="item" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
-        <div data-th="${esc(p.id)}" style="width:56px;height:56px;border-radius:8px;overflow:hidden;flex:none;background:var(--line);display:flex;flex-wrap:wrap;gap:2px;align-content:center;justify-content:center">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div>
-        <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>ピン ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}</small>`}</div>
-        ${PJREN===p.id?'':`<button data-ren="${esc(p.id)}" aria-label="プロジェクト名を編集" title="プロジェクト名を編集" style="width:40px;height:40px;min-height:40px;padding:0;flex:none">${PEN}</button>`}</div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>上で名前を入れて追加してください。</div>`);
-    $('pjAdd').onclick=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const np={id:uid(),name:n,parts:[]};PJ.unshift(np);pWrite();pOpen(np.id);pWrite();renderPJ()};
+    const seg=`<div class="seg"><button data-seg="list"${PJTAB==='list'?' class="on"':''}>プロジェクト一覧</button><button data-seg="add"${PJTAB==='add'?' class="on"':''}>新規追加</button></div>`;
+    if(PJTAB==='add'){el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>新しいプロジェクト</h2></div><label for="pjNew">プロジェクト名</label><input id="pjNew" placeholder="例：ロボット" enterkeyhint="done"><button class="pri" id="pjAdd" style="width:100%;margin-top:12px">追加して開く</button><p class="st" style="margin-top:8px">追加すると、そのプロジェクトの画面が開きます。続けて写真を設定してください。</p></div>`;
+      el.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{PJTAB=b.dataset.seg;renderPJ()});
+      const add=()=>{const n=$('pjNew').value.trim();if(!n){toast('プロジェクト名を入力してください');return}const now=Date.now(),np={id:uid(),name:n,parts:[],created:now,updated:now};PJ.unshift(np);pWrite();PJTAB='list';pOpen(np.id);pWrite();renderPJ()};
+      $('pjAdd').onclick=add;$('pjNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});return}
+    const LIST=pjSorted(),sk=PJSORT;
+    el.innerHTML=seg+`<div class="card"><div class="hrow"><h2>プロジェクト一覧</h2><div style="display:flex;gap:6px"><button class="hq" id="pjSortBtn" aria-label="並び順" title="並び順">${SORTI}</button><button class="hq" id="hq_pjlist" data-help="pjlist" aria-label="使い方" title="使い方">？</button></div></div><p class="st" style="margin:0">並び順：${PJSORTS[sk]}</p></div>`+
+      (PJ.length?`<div class="list" id="pjList" style="position:relative">${LIST.map(p=>`<div class="item" data-p="${esc(p.id)}" style="touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:8px 10px;gap:10px">
+        <div data-th="${esc(p.id)}" style="width:56px;height:56px;border-radius:8px;overflow:hidden;flex:none;background:var(--soft);display:flex;flex-wrap:wrap;gap:2px;align-content:center;justify-content:center">${p.parts.flatMap(t=>t.items).slice(0,4).map(it=>sw((pal(it.pid)||{}).hex,24)).join('')}</div>
+        <div style="flex:1;min-width:0">${PJREN===p.id?`<div class="row" style="gap:6px"><input data-rn="${esc(p.id)}" value="${esc(p.name)}" style="flex:1;min-width:0"><button class="pri" data-rok="${esc(p.id)}" style="min-height:40px">OK</button></div>`:`<b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</b><small>${p.pinned?'<span style="color:var(--acc);font-weight:700">📌 ピン留め</span>・':''}ピン ${p.parts.length}・色 ${p.parts.reduce((a,t)=>a+t.items.length,0)}${pjDateTxt(p,sk)}</small>`}</div>
+        ${PJREN===p.id?'':`<button data-ren="${esc(p.id)}" aria-label="プロジェクト名を編集" title="プロジェクト名を編集" style="width:40px;height:40px;min-height:40px;padding:0;flex:none">${PEN}</button>`}</div>`).join('')}</div>`:`<div class="empty">プロジェクトはまだありません。<br>「新規追加」から作成してください。</div>`);
+    el.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{PJTAB=b.dataset.seg;renderPJ()});
+    $('pjSortBtn').onclick=()=>pjSortMenu();
     pjListBind();return}
   {
     const placing=PV.place&&PV.place.p===P.id?PV.place:null;
