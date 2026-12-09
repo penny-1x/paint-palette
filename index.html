@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.87
+  バージョン: v0.88
   改変履歴:
+    v0.88 (2026-12-10) Apple純正アプリ風の見た目を追加（iPhoneのライト/ダークに自動対応、タブバーにアイコン、大きな見出し、角丸、iOSの青）。パレットの≡メニュー「見た目」で標準（v0.87）と切り替え。URL末尾 ?theme=apple / ?theme=default でも切り替え可
     v0.87 (2026-12-08) テーマ変更：背景を濃いグレー、文字・罫線・帯を白に近いライトグレー、角丸を廃止、罫線を極細（0.5px）、アクセント色をネオンブルーに
     v0.86 (2026-12-08) トップ画面：プロジェクト一覧の上位4件を写真のサムネイル（プロジェクト名入り）で2×2に表示し、タップでそのプロジェクトを開く。「プロジェクトを再開」を削除。その下に「プロジェクト一覧」「色の登録」「調色」を同じ大きさで横に並べる
     v0.85 (2026-12-08) プロジェクト一覧：並び順の説明文を削除し、並び替えアイコンを見出しの？の左へ移動（＋は一覧の直上の右端のまま）
@@ -95,6 +96,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>/* 見た目の切り替え（v0.88） */(function(){try{var q=new URLSearchParams(location.search).get('theme');if(q==='apple')localStorage.setItem('paintTheme','apple');else if(q==='default')localStorage.removeItem('paintTheme');if(localStorage.getItem('paintTheme')==='apple')document.documentElement.classList.add('apple')}catch(e){}})()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="調色パレット">
 <meta name="theme-color" content="#2a2c30">
@@ -245,38 +247,55 @@ button:not(.pin):active:not(:disabled),.btn:active,.item:active{transform:scale(
 .toast.show{transform:translate(-50%,0)}
 .toast .ti{display:inline-flex;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;background:#2e9d5b;color:#fff}.toast.warn .ti{background:#d9822b}
 /* ---- テーマ「ダーク・角なし・極細罫線・ネオンブルー」（v0.87） ---- */
-:root{color-scheme:dark;--bg:#2a2c30;--card:#2a2c30;--card2:#33353a;--ink:#e4e6ea;--sub:#a3a7ae;--soft:#36383d;--line:#d9dce1;--line2:#d9dce1;--acc:#1fd1ff;--onacc:#0b0d10;--hair:.5px;--sh:none}
-*:not(#\_),*:not(#\_)::before,*:not(#\_)::after{border-radius:0!important}
-.svw b:not(#\_),#hue:not(#\_)::-webkit-slider-thumb,.hueR:not(#\_)::-webkit-slider-thumb,.toast .ti:not(#\_),#cpX:not(#\_),#camMk:not(#\_){border-radius:50%!important}
-.card,.item{background:var(--card)!important;border:var(--hair) solid var(--line)!important;box-shadow:none!important}
-button:not(.pin),.btn{background:var(--soft);border:var(--hair) solid var(--line);color:var(--ink)}
-button.pri,.opt input:checked+span{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--onacc)!important}
-button.pri:active{background:#00b4e6!important}
-input,select,textarea{background:var(--soft);border:var(--hair) solid var(--line);color:var(--ink)}
-input::placeholder,textarea::placeholder{color:#7d828a}
-.opt span{background:var(--soft);border:var(--hair) solid var(--line)}
-.home button,.home .tile{border:var(--hair) solid var(--line);box-shadow:none}
-.home button{background:var(--card)}
-nav{background:rgba(42,44,48,.94);box-shadow:none;border-top:var(--hair) solid var(--line)}
-nav button:not(.pin){border:0!important;background:none!important}
-.pjHead{background:var(--line);color:var(--bg)}
-.pjHead label{color:var(--bg)}.pjHead i{background:var(--bg)}
-.pjHead input{color:var(--bg)}.pjHead input:focus-visible{box-shadow:inset 0 -1px 0 var(--bg)}
-.pjHead .hdBtn{color:var(--bg)!important;border:0!important}
-.seg{background:var(--soft);border:var(--hair) solid var(--line)}.seg button{border:0!important}.seg button.on{background:var(--bg)!important;color:var(--acc)!important}
-.mnu,.pop,#ptSheet,#askOv .card,#repOv .card,#cpOv .card{background:var(--card2)!important;border:var(--hair) solid var(--line)!important;box-shadow:0 12px 32px rgba(0,0,0,.55)!important}
-.pop::before{background:var(--card2)!important;border-left:var(--hair) solid var(--line)!important;border-top:var(--hair) solid var(--line)!important}
-.toast{background:var(--line);color:var(--bg);border:0}
-body.hlp .help,.tgt{background:rgba(31,209,255,.12)!important}
-.item.pinned{box-shadow:inset 3px 0 0 var(--acc)!important}
-.item.lift{background:#33363c!important;box-shadow:0 0 0 1px var(--acc),0 16px 36px rgba(0,0,0,.5)!important}
-.chip,.cmp i,.catres i{box-shadow:inset 0 0 0 var(--hair) var(--line)}
-.grab i{background:var(--line)}
-.hq{border:var(--hair) solid var(--line)!important}
+html:not(.apple){color-scheme:dark;--bg:#2a2c30;--card:#2a2c30;--card2:#33353a;--ink:#e4e6ea;--sub:#a3a7ae;--soft:#36383d;--line:#d9dce1;--line2:#d9dce1;--acc:#1fd1ff;--onacc:#0b0d10;--hair:.5px;--sh:none}html:not(.apple) *:not(#\_),html:not(.apple) *:not(#\_)::before,html:not(.apple) *:not(#\_)::after{border-radius:0!important}html:not(.apple) .svw b:not(#\_),html:not(.apple) #hue:not(#\_)::-webkit-slider-thumb,html:not(.apple) .hueR:not(#\_)::-webkit-slider-thumb,html:not(.apple) .toast .ti:not(#\_),html:not(.apple) #cpX:not(#\_),html:not(.apple) #camMk:not(#\_){border-radius:50%!important}html:not(.apple) .card,html:not(.apple) .item{background:var(--card)!important;border:var(--hair) solid var(--line)!important;box-shadow:none!important}html:not(.apple) button:not(.pin),html:not(.apple) .btn{background:var(--soft);border:var(--hair) solid var(--line);color:var(--ink)}html:not(.apple) button.pri,html:not(.apple) .opt input:checked+span{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--onacc)!important}html:not(.apple) button.pri:active{background:#00b4e6!important}html:not(.apple) input,html:not(.apple) select,html:not(.apple) textarea{background:var(--soft);border:var(--hair) solid var(--line);color:var(--ink)}html:not(.apple) input::placeholder,html:not(.apple) textarea::placeholder{color:#7d828a}html:not(.apple) .opt span{background:var(--soft);border:var(--hair) solid var(--line)}html:not(.apple) .home button,html:not(.apple) .home .tile{border:var(--hair) solid var(--line);box-shadow:none}html:not(.apple) .home button{background:var(--card)}html:not(.apple) nav{background:rgba(42,44,48,.94);box-shadow:none;border-top:var(--hair) solid var(--line)}html:not(.apple) nav button:not(.pin){border:0!important;background:none!important}html:not(.apple) .pjHead{background:var(--line);color:var(--bg)}html:not(.apple) .pjHead label{color:var(--bg)}html:not(.apple) .pjHead i{background:var(--bg)}html:not(.apple) .pjHead input{color:var(--bg)}html:not(.apple) .pjHead input:focus-visible{box-shadow:inset 0 -1px 0 var(--bg)}html:not(.apple) .pjHead .hdBtn{color:var(--bg)!important;border:0!important}html:not(.apple) .seg{background:var(--soft);border:var(--hair) solid var(--line)}html:not(.apple) .seg button{border:0!important}html:not(.apple) .seg button.on{background:var(--bg)!important;color:var(--acc)!important}html:not(.apple) .mnu,html:not(.apple) .pop,html:not(.apple) #ptSheet,html:not(.apple) #askOv .card,html:not(.apple) #repOv .card,html:not(.apple) #cpOv .card{background:var(--card2)!important;border:var(--hair) solid var(--line)!important;box-shadow:0 12px 32px rgba(0,0,0,.55)!important}html:not(.apple) .pop::before{background:var(--card2)!important;border-left:var(--hair) solid var(--line)!important;border-top:var(--hair) solid var(--line)!important}html:not(.apple) .toast{background:var(--line);color:var(--bg);border:0}html:not(.apple) body.hlp .help,html:not(.apple) .tgt{background:rgba(31,209,255,.12)!important}html:not(.apple) .item.pinned{box-shadow:inset 3px 0 0 var(--acc)!important}html:not(.apple) .item.lift{background:#33363c!important;box-shadow:0 0 0 1px var(--acc),0 16px 36px rgba(0,0,0,.5)!important}html:not(.apple) .chip,html:not(.apple) .cmp i,html:not(.apple) .catres i{box-shadow:inset 0 0 0 var(--hair) var(--line)}html:not(.apple) .grab i{background:var(--line)}html:not(.apple) .hq{border:var(--hair) solid var(--line)!important}
+/* ---- Apple風テーマ（v0.88）：iPhoneの明るさ設定（ライト/ダーク）に自動で合わせる ---- */
+html.apple{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--card2:light-dark(#fff,#2c2c2e);--ink:light-dark(#000,#fff);--sub:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));--soft:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));--line:transparent;--line2:light-dark(rgba(60,60,67,.29),rgba(84,84,88,.65));--acc:light-dark(#007aff,#0a84ff);--sh:none;--bar:light-dark(rgba(249,249,249,.94),rgba(22,22,22,.94))}
+html.apple body{font-family:-apple-system,"SF Pro Text","Hiragino Sans",sans-serif;letter-spacing:0}
+html.apple header h1{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.2}
+html.apple .card,html.apple .item{border-radius:12px;box-shadow:none}
+html.apple button:not(.pin),html.apple .btn{background:var(--soft);color:var(--acc);border-radius:10px;font-weight:500}
+html.apple button.pri{background:var(--acc);color:#fff;border-radius:12px;min-height:50px;font-size:17px;font-weight:600}
+html.apple button.pri:active{background:var(--acc);filter:brightness(.85)}
+html.apple .catres button,html.apple .mnu button,html.apple .tile,html.apple .item button:not(.pri){color:var(--ink)}
+html.apple .home button{background:var(--card);border-radius:12px;box-shadow:none;color:var(--acc)}
+html.apple .home .tile{border-radius:12px}
+html.apple input,html.apple select,html.apple textarea{background:var(--soft);border-radius:10px;color:var(--ink)}
+html.apple input::placeholder,html.apple textarea::placeholder{color:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6))}
+html.apple label{font-weight:400;text-transform:none}
+html.apple .opt span{background:var(--soft);border-radius:999px}
+html.apple .opt input:checked+span{background:var(--acc);color:#fff}
+html.apple nav{background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 -.5px 0 var(--line2);border:0}
+html.apple nav button:not(.pin){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;font-size:10px;font-weight:500;color:light-dark(#8e8e93,#8e8e93);background:none;border-radius:0}
+html.apple nav button::before{content:"";width:26px;height:26px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+html.apple nav button.on{color:var(--acc);font-weight:500}
+html.apple nav [data-v=home]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'/%3E%3C/svg%3E")}
+html.apple nav [data-v=pj]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='3'/%3E%3Ccircle cx='9' cy='10' r='1.8'/%3E%3Cpath d='m3 17 5-5 4 4 3-3 6 6'/%3E%3C/svg%3E")}
+html.apple nav [data-v=reg]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E")}
+html.apple nav [data-v=pal]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z'/%3E%3Ccircle cx='7.5' cy='11' r='1.2'/%3E%3Ccircle cx='10' cy='7' r='1.2'/%3E%3Ccircle cx='15' cy='7.5' r='1.2'/%3E%3C/svg%3E")}
+html.apple .pjHead{background:var(--bar);color:var(--ink);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 .5px 0 var(--line2)}
+html.apple .pjHead i{display:none}
+html.apple .pjHead label{color:var(--sub)}
+html.apple .pjHead input{background:transparent;color:var(--ink);font-size:17px;font-weight:600}
+html.apple .pjHead input:focus-visible{box-shadow:inset 0 -1px 0 var(--acc)}
+html.apple .pjHead .hdBtn{color:var(--acc)!important;font-size:17px;font-weight:400}
+html.apple .seg{background:var(--soft);border-radius:9px;padding:2px}
+html.apple .seg button{border-radius:7px;min-height:32px}
+html.apple .seg button.on{background:light-dark(#fff,#636366)!important;color:var(--ink)!important;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+html.apple .hq{background:transparent!important;color:var(--acc);border:1.5px solid var(--acc)!important;width:26px;height:26px;min-height:26px!important;font-size:15px}
+html.apple .mkHead{background:var(--soft)!important}
+html.apple .mnu,html.apple .pop,html.apple #ptSheet{background:var(--card2)!important;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25)!important}
+html.apple .pop::before{background:var(--card2)!important}
+html.apple #askOv .card,html.apple #repOv .card,html.apple #cpOv .card{background:var(--card2);border-radius:14px}
+html.apple #askOv,html.apple #repOv,html.apple #cpOv{background:rgba(0,0,0,.4)!important}
+html.apple .toast{background:var(--card2);color:var(--ink);border-radius:14px}
+html.apple body.hlp .help,html.apple .tgt{background:light-dark(rgba(0,122,255,.1),rgba(10,132,255,.16))!important}
+html.apple .item.pinned{box-shadow:inset 4px 0 0 var(--acc)}
+html.apple .item.lift{background:var(--card2)!important;box-shadow:0 0 0 2px var(--acc),0 16px 36px rgba(0,0,0,.3)!important}
+html.apple .grab i{background:var(--line2)}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.87</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.88</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -793,11 +812,14 @@ const HELP={
 HELP.ap=`<h3>しくみ</h3><ol><li>写真の色を「使う色の数」までまとめる（グラデーションは近い色どうしをまとめる）</li><li>まとめた色ごとに、手持ちのパレットから一番近い塗料を割り当てる</li><li>色の面積に合わせて本数を分け、写真全体に均等にピンを置く</li></ol>
   <h3>設定</h3><ul><li>写真などグラデーションが多い場合は、色の数・ピンの数を少なめにすると見やすくなります</li><li>背景を除外：写真の縁につながっている色を背景とみなして、ピンを置きません。幅を広げると、背景とみなす色の範囲が広がります</li></ul><p class="note">配置後は「元に戻す」で取り消せます。プロジェクトの保存は、いつもどおりメニューの「保存」で行います。</p>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(!b)return;e.stopPropagation();showPop(b,HELP[b.dataset.help]||'')});
-// パレットのメニュー（バックアップ・読み込み・ヘルプ）
+function themeMeta(){const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor}
+themeMeta();
+// パレットのメニュー（バックアップ・読み込み・ヘルプ・見た目）
 $('palMenuBtn').innerHTML=MENU;
 $('palMenuBtn').onclick=()=>{const old=$('palMenu');if(old){old.remove();return}popClose();const b=$('palMenuBtn').getBoundingClientRect(),m=document.createElement('div');m.id='palMenu';m.className='mnu';
   m.style.right=(innerWidth-b.right)+'px';m.style.top=(b.bottom+6)+'px';
-  m.innerHTML='<button data-m="b">バックアップ（書き出し）</button><button data-m="r">読み込み</button><button data-m="h">ヘルプ</button>';document.body.appendChild(m);
+  m.innerHTML='<button data-m="b">バックアップ（書き出し）</button><button data-m="r">読み込み</button><button data-m="h">ヘルプ</button><button data-m="t">見た目：'+(document.documentElement.classList.contains('apple')?'標準に戻す':'Apple風にする')+'</button>';document.body.appendChild(m);
+  m.querySelector('[data-m=t]').onclick=()=>{close();const on=document.documentElement.classList.toggle('apple');try{on?localStorage.setItem('paintTheme','apple'):localStorage.removeItem('paintTheme')}catch(e){}themeMeta();toast(on?'Apple風の見た目にしました':'標準の見た目に戻しました')};
   const close=()=>m.remove();
   m.querySelector('[data-m=b]').onclick=()=>{close();$('exp').click()};
   m.querySelector('[data-m=r]').onclick=()=>{close();$('imp').click()};
