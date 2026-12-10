@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.88
+  バージョン: v0.89
   改変履歴:
+    v0.89 (2026-12-10) Liquid Glassの見た目を追加し初期表示に（浮いたカプセル型のタブ、ガラスの上部帯・メニュー・写真上のボタン、押すと縮んで光る動き、背景に淡い色のにじみ）。≡メニューで Liquid Glass／Apple風／標準 を選択
     v0.88 (2026-12-10) Apple純正アプリ風の見た目を追加（iPhoneのライト/ダークに自動対応、タブバーにアイコン、大きな見出し、角丸、iOSの青）。パレットの≡メニュー「見た目」で標準（v0.87）と切り替え。URL末尾 ?theme=apple / ?theme=default でも切り替え可
     v0.87 (2026-12-08) テーマ変更：背景を濃いグレー、文字・罫線・帯を白に近いライトグレー、角丸を廃止、罫線を極細（0.5px）、アクセント色をネオンブルーに
     v0.86 (2026-12-08) トップ画面：プロジェクト一覧の上位4件を写真のサムネイル（プロジェクト名入り）で2×2に表示し、タップでそのプロジェクトを開く。「プロジェクトを再開」を削除。その下に「プロジェクト一覧」「色の登録」「調色」を同じ大きさで横に並べる
@@ -96,7 +97,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script>/* 見た目の切り替え（v0.88） */(function(){try{var q=new URLSearchParams(location.search).get('theme');if(q==='apple')localStorage.setItem('paintTheme','apple');else if(q==='default')localStorage.removeItem('paintTheme');if(localStorage.getItem('paintTheme')==='apple')document.documentElement.classList.add('apple')}catch(e){}})()</script>
+<script>/* 見た目の切り替え（v0.89：標準／Apple風／Liquid Glass。未設定ならLiquid Glass） */(function(){try{var q=new URLSearchParams(location.search).get('theme');if(q==='apple'||q==='glass'||q==='default')localStorage.setItem('paintTheme',q);else if(!localStorage.getItem('paintThemeV89')){localStorage.setItem('paintTheme','glass');}localStorage.setItem('paintThemeV89','1');var t=localStorage.getItem('paintTheme')||'glass';var c=document.documentElement.classList;if(t==='apple'||t==='glass')c.add('apple');if(t==='glass')c.add('glass')}catch(e){}})()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="調色パレット">
 <meta name="theme-color" content="#2a2c30">
@@ -292,10 +293,48 @@ html.apple body.hlp .help,html.apple .tgt{background:light-dark(rgba(0,122,255,.
 html.apple .item.pinned{box-shadow:inset 4px 0 0 var(--acc)}
 html.apple .item.lift{background:var(--card2)!important;box-shadow:0 0 0 2px var(--acc),0 16px 36px rgba(0,0,0,.3)!important}
 html.apple .grab i{background:var(--line2)}
+/* ---- Liquid Glass（v0.89）：操作部品（タブ・上部の帯・ボタン・メニュー）を浮いたガラスにし、中身は見やすい無地のカードに ---- */
+html.glass{--gl:light-dark(rgba(255,255,255,.58),rgba(44,44,48,.52));--gl2:light-dark(rgba(255,255,255,.78),rgba(58,58,62,.72));--glEdge:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.22));--glHi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.28));--glSh:light-dark(rgba(30,40,70,.16),rgba(0,0,0,.5));--blur:blur(22px) saturate(190%);--bg:light-dark(#eef1f6,#050507);--card:light-dark(rgba(255,255,255,.9),rgba(28,28,30,.92))}
+html.glass body{background:radial-gradient(60% 40% at 10% 0%,light-dark(rgba(0,122,255,.16),rgba(10,132,255,.22)),transparent 70%),radial-gradient(55% 35% at 100% 30%,light-dark(rgba(175,82,222,.12),rgba(191,90,242,.16)),transparent 70%),radial-gradient(60% 40% at 30% 100%,light-dark(rgba(52,199,89,.10),rgba(48,209,88,.12)),transparent 70%),var(--bg);background-attachment:fixed;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+/* ガラスの共通の質感：半透明＋ぼかし＋光る縁＋柔らかい影 */
+html.glass nav,html.glass .pjHead,html.glass .mnu,html.glass .pop,html.glass #ptSheet,html.glass .toast,html.glass .zoom button,html.glass .pzImg,html.glass .seg,html.glass #askOv .card,html.glass #repOv .card,html.glass #cpOv .card{background:var(--gl)!important;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:.5px solid var(--glEdge)!important;box-shadow:inset 0 1px 0 var(--glHi),inset 0 -1px 1px rgba(255,255,255,.06),0 10px 30px var(--glSh)!important}
+/* 下のタブ：画面の端から離れて浮かぶカプセル */
+html.glass nav{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));padding:5px;border-radius:999px;gap:2px}
+html.glass nav button:not(.pin){border-radius:999px;min-height:54px;transition:background .25s,color .25s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+html.glass nav button.on{background:light-dark(rgba(0,122,255,.12),rgba(255,255,255,.14))!important;color:var(--acc)}
+/* プロジェクト画面の上部：浮いたガラスの帯 */
+html.glass .pjHead{position:sticky;top:calc(6px + env(safe-area-inset-top));z-index:20;margin:-4px -6px 14px;padding:8px 10px 8px 14px;border-radius:26px;min-height:56px}
+html.glass .pjHead .hdBtn{border-radius:999px!important}
+/* 中身のカード：無地で読みやすく、角は大きめ（画面の丸みに合わせる） */
+html.glass .card,html.glass .item{background:var(--card);border-radius:22px;box-shadow:0 1px 2px light-dark(rgba(0,0,0,.04),rgba(0,0,0,.3))}
+html.glass .home .tile{border-radius:22px}
+html.glass .home button{border-radius:22px!important;background:var(--gl2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--glHi),0 6px 18px var(--glSh)}
+/* ボタン：カプセル形。押すと少し縮んで光る */
+html.glass button:not(.pin):not(nav button),html.glass .btn{border-radius:999px;transition:transform .35s cubic-bezier(.3,1.6,.5,1),filter .2s,background .2s}
+html.glass button:not(.pin):active,html.glass .home .tile:active{transform:scale(.95);filter:brightness(1.12)}
+html.glass button.pri{background:linear-gradient(180deg,light-dark(#2b8cff,#3a95ff),var(--acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px light-dark(rgba(0,122,255,.3),rgba(10,132,255,.35))}
+html.glass input,html.glass select,html.glass textarea{border-radius:14px}
+html.glass .opt span{border-radius:999px}
+/* 写真の上のボタン：小さな丸いガラス */
+html.glass .zoom{gap:8px}
+html.glass .zoom button,html.glass .pzImg{border-radius:999px!important;color:#fff!important;background:rgba(30,30,34,.38)!important;min-height:42px;min-width:42px}
+/* 切り替え（一覧／追加など）：ガラスの溝の中を白いつまみが動く */
+html.glass .seg{border-radius:999px;padding:3px}
+html.glass .seg button{border-radius:999px!important}
+/* メニュー・吹き出し・確認画面 */
+html.glass .mnu,html.glass .pop,html.glass #ptSheet{border-radius:24px!important;background:var(--gl2)!important}
+html.glass .mnu button{border-radius:14px!important;background:transparent}
+html.glass #askOv .card,html.glass #repOv .card,html.glass #cpOv .card{border-radius:28px;background:var(--gl2)!important}
+html.glass #askOv,html.glass #repOv,html.glass #cpOv{background:light-dark(rgba(0,0,0,.18),rgba(0,0,0,.42))!important}
+html.glass .toast{border-radius:999px;color:var(--ink)}
+html.glass .item.pinned{box-shadow:inset 4px 0 0 var(--acc),0 1px 2px rgba(0,0,0,.06)}
+/* 透明度を下げる設定・動きを減らす設定に従う */
+@media (prefers-reduced-transparency:reduce){html.glass nav,html.glass .pjHead,html.glass .mnu,html.glass .pop,html.glass #ptSheet,html.glass .toast,html.glass .seg,html.glass #askOv .card,html.glass #repOv .card,html.glass #cpOv .card,html.glass .home button{background:var(--card2)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-motion:reduce){html.glass *{transition:none!important}html.glass button:active{transform:none!important}}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.88</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.89</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -812,14 +851,16 @@ const HELP={
 HELP.ap=`<h3>しくみ</h3><ol><li>写真の色を「使う色の数」までまとめる（グラデーションは近い色どうしをまとめる）</li><li>まとめた色ごとに、手持ちのパレットから一番近い塗料を割り当てる</li><li>色の面積に合わせて本数を分け、写真全体に均等にピンを置く</li></ol>
   <h3>設定</h3><ul><li>写真などグラデーションが多い場合は、色の数・ピンの数を少なめにすると見やすくなります</li><li>背景を除外：写真の縁につながっている色を背景とみなして、ピンを置きません。幅を広げると、背景とみなす色の範囲が広がります</li></ul><p class="note">配置後は「元に戻す」で取り消せます。プロジェクトの保存は、いつもどおりメニューの「保存」で行います。</p>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(!b)return;e.stopPropagation();showPop(b,HELP[b.dataset.help]||'')});
+function curTheme(){const c=document.documentElement.classList;return c.contains('glass')?'glass':c.contains('apple')?'apple':'default'}
+function setTheme(t){const c=document.documentElement.classList;c.toggle('apple',t!=='default');c.toggle('glass',t==='glass');try{localStorage.setItem('paintTheme',t)}catch(e){}themeMeta()}
 function themeMeta(){const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor}
 themeMeta();
 // パレットのメニュー（バックアップ・読み込み・ヘルプ・見た目）
 $('palMenuBtn').innerHTML=MENU;
 $('palMenuBtn').onclick=()=>{const old=$('palMenu');if(old){old.remove();return}popClose();const b=$('palMenuBtn').getBoundingClientRect(),m=document.createElement('div');m.id='palMenu';m.className='mnu';
   m.style.right=(innerWidth-b.right)+'px';m.style.top=(b.bottom+6)+'px';
-  m.innerHTML='<button data-m="b">バックアップ（書き出し）</button><button data-m="r">読み込み</button><button data-m="h">ヘルプ</button><button data-m="t">見た目：'+(document.documentElement.classList.contains('apple')?'標準に戻す':'Apple風にする')+'</button>';document.body.appendChild(m);
-  m.querySelector('[data-m=t]').onclick=()=>{close();const on=document.documentElement.classList.toggle('apple');try{on?localStorage.setItem('paintTheme','apple'):localStorage.removeItem('paintTheme')}catch(e){}themeMeta();toast(on?'Apple風の見た目にしました':'標準の見た目に戻しました')};
+  m.innerHTML='<button data-m="b">バックアップ（書き出し）</button><button data-m="r">読み込み</button><button data-m="h">ヘルプ</button><button data-m="t" data-t="glass">'+(curTheme()==='glass'?'✓ ':'')+'見た目：Liquid Glass</button><button data-m="t" data-t="apple">'+(curTheme()==='apple'?'✓ ':'')+'見た目：Apple風</button><button data-m="t" data-t="default">'+(curTheme()==='default'?'✓ ':'')+'見た目：標準</button>';document.body.appendChild(m);
+  m.querySelectorAll('[data-m=t]').forEach(b=>b.onclick=()=>{close();setTheme(b.dataset.t);toast({glass:'Liquid Glassにしました',apple:'Apple風にしました',default:'標準の見た目にしました'}[b.dataset.t])});
   const close=()=>m.remove();
   m.querySelector('[data-m=b]').onclick=()=>{close();$('exp').click()};
   m.querySelector('[data-m=r]').onclick=()=>{close();$('imp').click()};
