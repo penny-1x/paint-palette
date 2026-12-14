@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.89
+  バージョン: v0.90
   改変履歴:
+    v0.90 (2026-12-14) 色の成分表示にCMYKを追加（プロジェクトのピン詳細・調色の目標色。色の登録画面は表示済み）
     v0.89 (2026-12-10) Liquid Glassの見た目を追加し初期表示に（浮いたカプセル型のタブ、ガラスの上部帯・メニュー・写真上のボタン、押すと縮んで光る動き、背景に淡い色のにじみ）。≡メニューで Liquid Glass／Apple風／標準 を選択
     v0.88 (2026-12-10) Apple純正アプリ風の見た目を追加（iPhoneのライト/ダークに自動対応、タブバーにアイコン、大きな見出し、角丸、iOSの青）。パレットの≡メニュー「見た目」で標準（v0.87）と切り替え。URL末尾 ?theme=apple / ?theme=default でも切り替え可
     v0.87 (2026-12-08) テーマ変更：背景を濃いグレー、文字・罫線・帯を白に近いライトグレー、角丸を廃止、罫線を極細（0.5px）、アクセント色をネオンブルーに
@@ -334,7 +335,7 @@ html.glass .item.pinned{box-shadow:inset 4px 0 0 var(--acc),0 1px 2px rgba(0,0,0
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.89</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.90</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -1389,7 +1390,7 @@ function partEdit(P,T,el){
     </div>`+
   (T.items.length?`<div class="list" style="gap:4px">${T.items.map((it,i)=>{const d=pal(it.pid);return `<div class="card" style="margin:0;padding:6px 10px">
     <div style="display:flex;gap:8px;align-items:center;font-size:13px" data-o="${i}">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d):''}${it.label?`<small style="display:block;color:var(--sub);font-size:11px">用途：${esc(it.label)}</small>`:''}</div><span style="font-size:11px">${PV.open===i?'▲':'▼'}</span></div>
-    ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex?d.hex.toUpperCase():'未設定')}<br>RGB ${esc(d.rgb?d.rgb.join(', '):'未設定')}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
+    ${PV.open===i?`<div style="margin-top:10px">${d?`<div class="vals">HEX ${esc(d.hex?d.hex.toUpperCase():'未設定')}<br>RGB ${esc(d.rgb?d.rgb.join(', '):'未設定')}<br>CMYK ${esc(d.rgb?cmyk(d.rgb).join(', '):'未設定')}<br>${esc([d.type,d.finish].filter(Boolean).join(' / '))}</div>`:''}
       <label>用途・メモ（例：メイン装甲）</label><input data-l="${i}" value="${esc(it.label||'')}">
       ${d&&d.mixed&&d.recipe?`<div style="margin-top:8px"><b style="font-size:13px">調色レシピ</b>${recipeHTML(d.recipe)}</div>`:""}
       <div class="row"><button data-up="${i}">↑</button><button data-dn="${i}">↓</button><button data-rm="${i}" aria-label="この色をピンから削除" title="この色をピンから削除">${TRASH}</button></div></div>`:''}</div>`}).join('')}</div>`:(T.pos?'<div id="ptFind"></div><div id="ptMixW"></div>':`<div class="empty" style="padding:12px 0">色はまだありません。「色を追加」で選んでください。</div>`))+
@@ -1497,7 +1498,7 @@ function mxInit(){const M=mxMakers(),cur=$('mxMk').value,chk=new Set(mxSel());
   $('mxMks').querySelectorAll('input').forEach(x=>x.onchange=mxCount);mxCount()}
 function mxCount(){const multi=$('mxMulti').checked,n=mxUsable().length,k=mxSel().length;$('mxMkW').hidden=!multi;$('mxMk').disabled=multi;
   $('mxCnt').textContent=multi&&k<2?'組み合わせるメーカーを2つ以上選んでください':`計算に使う塗料：${n}色（メタリック・クリアー系は除外）`;$('mxGo').disabled=!MX.t||n<1||(multi&&k<2)}
-function mxSet(rgb,src){MX.t=rgb;MX.tsrc=src;const h=hex(rgb);$('mxChip').style.background=h;$('mxVal').innerHTML=`${h.toUpperCase()}<br>RGB ${rgb.join(', ')}<br><small style="color:var(--sub)">${esc(src)}</small>`;MX.res=null;$('mxRes').innerHTML='';mxCount()}
+function mxSet(rgb,src){MX.t=rgb;MX.tsrc=src;const h=hex(rgb);$('mxChip').style.background=h;$('mxVal').innerHTML=`${h.toUpperCase()}<br>RGB ${rgb.join(', ')}<br>CMYK ${cmyk(rgb).join(', ')}<br><small style="color:var(--sub)">${esc(src)}</small>`;MX.res=null;$('mxRes').innerHTML='';mxCount()}
 ['mxMk','mxEst','mxMulti'].forEach(id=>$(id).onchange=mxCount);
 $('mxCam').onclick=()=>camOpen(c=>mxSet(c,'カメラから取得'));
 $('mxPick').onclick=async()=>{const B=$('mxBox'),src=MX.img&&MZ.pick&&MX.tsrc==='写真から取得'?{img:$('mxCv'),pos:{x:MZ.pick.x/B.clientWidth,y:MZ.pick.y/B.clientHeight}}:null;const v=await colorAdjust(MX.t?hex(MX.t):'#808080',src);if(v)mxSet(fromHex(v),'色を指定')};
