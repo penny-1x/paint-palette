@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.90
+  バージョン: v0.91
   改変履歴:
+    v0.91 (2026-12-16) 触り心地をApple流に（emilkowalski/skillsのapple-design・gesturesに準拠）：押した瞬間に縮む反応、ピンのシートをiOSの動きで開閉し指に1:1で追従・勢いで閉じる・上方向は抵抗、写真の移動に慣性と端のゴム抵抗、メニュー・確認画面がにじみながら現れ同じ場所へ消える、大きな見出しの字間を詰める、コントラスト強調設定に対応
     v0.90 (2026-12-14) 色の成分表示にCMYKを追加（プロジェクトのピン詳細・調色の目標色。色の登録画面は表示済み）
     v0.89 (2026-12-10) Liquid Glassの見た目を追加し初期表示に（浮いたカプセル型のタブ、ガラスの上部帯・メニュー・写真上のボタン、押すと縮んで光る動き、背景に淡い色のにじみ）。≡メニューで Liquid Glass／Apple風／標準 を選択
     v0.88 (2026-12-10) Apple純正アプリ風の見た目を追加（iPhoneのライト/ダークに自動対応、タブバーにアイコン、大きな見出し、角丸、iOSの青）。パレットの≡メニュー「見た目」で標準（v0.87）と切り替え。URL末尾 ?theme=apple / ?theme=default でも切り替え可
@@ -312,7 +313,7 @@ html.glass .home .tile{border-radius:22px}
 html.glass .home button{border-radius:22px!important;background:var(--gl2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--glHi),0 6px 18px var(--glSh)}
 /* ボタン：カプセル形。押すと少し縮んで光る */
 html.glass button:not(.pin):not(nav button),html.glass .btn{border-radius:999px;transition:transform .35s cubic-bezier(.3,1.6,.5,1),filter .2s,background .2s}
-html.glass button:not(.pin):active,html.glass .home .tile:active{transform:scale(.95);filter:brightness(1.12)}
+
 html.glass button.pri{background:linear-gradient(180deg,light-dark(#2b8cff,#3a95ff),var(--acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px light-dark(rgba(0,122,255,.3),rgba(10,132,255,.35))}
 html.glass input,html.glass select,html.glass textarea{border-radius:14px}
 html.glass .opt span{border-radius:999px}
@@ -332,10 +333,30 @@ html.glass .item.pinned{box-shadow:inset 4px 0 0 var(--acc),0 1px 2px rgba(0,0,0
 /* 透明度を下げる設定・動きを減らす設定に従う */
 @media (prefers-reduced-transparency:reduce){html.glass nav,html.glass .pjHead,html.glass .mnu,html.glass .pop,html.glass #ptSheet,html.glass .toast,html.glass .seg,html.glass #askOv .card,html.glass #repOv .card,html.glass #cpOv .card,html.glass .home button{background:var(--card2)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion:reduce){html.glass *{transition:none!important}html.glass button:active{transform:none!important}}
+/* ---- 触り心地（v0.91） ---- */
+button,a,.tile,[role=button]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:not(.pin),.tile{transition:transform .2s ease-out,background-color .2s,color .2s,filter .2s}
+button:not(.pin):not(:disabled):active,.tile:active{transform:scale(.97);transition:transform .1s ease-out,filter .1s}
+.grab{padding:10px 0 14px!important;margin-top:-12px!important}
+.mnu{transform-origin:top right;transition:opacity .2s ease-out,transform .2s ease-out,filter .2s ease-out}
+@starting-style{.mnu{opacity:0;transform:scale(.94);filter:blur(6px)}}
+.mnu.out{opacity:0;transform:scale(.94);filter:blur(6px);pointer-events:none;transition-duration:.15s}
+#askOv,#repOv,#cpOv{transition:opacity .2s ease-out}
+@starting-style{#askOv,#repOv,#cpOv{opacity:0}}
+#askOv .card,#repOv .card,#cpOv .card{transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .2s ease-out,filter .2s ease-out}
+@starting-style{#askOv .card,#repOv .card,#cpOv .card{transform:scale(.94);opacity:0;filter:blur(6px)}}
+html.apple body{font-optical-sizing:auto}
+html.apple header h1{letter-spacing:-.02em;line-height:1.1}
+html.apple small,html.apple .st,html.apple nav button{letter-spacing:.01em}
+html.glass nav button:not(.pin){font-weight:600}
+html.glass button:not(.pin):not(nav button),html.glass .btn{transition:transform .2s ease-out,filter .2s,background .2s}
+html.glass button:not(.pin):active,html.glass .home .tile:active{transform:scale(.97);filter:brightness(1.1)}
+@media (prefers-contrast:more){html.glass nav,html.glass .pjHead,html.glass .mnu,html.glass .pop,html.glass #ptSheet,html.glass .toast,html.glass .seg{background:var(--card2)!important;-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--ink)!important}}
+@media (prefers-reduced-motion:reduce){button:active,.tile:active{transform:none!important}.mnu,#askOv .card,#repOv .card,#cpOv .card{transform:none!important;filter:none!important}}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.90</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.91</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -548,6 +569,32 @@ html.glass .item.pinned{box-shadow:inset 4px 0 0 var(--acc),0 1px 2px rgba(0,0,0
 const $=id=>document.getElementById(id);
 const KEY='paintPalette.v1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- 触り心地（v0.91）：Appleの「流れるような操作」の考え方を移植 ----
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+// 指を離した速さ（px/秒）。直近80ミリ秒の動きから求める
+function velo(h,k){if(!h||h.length<2)return 0;const l=h[h.length-1];let f=h[0];for(const p of h)if(l.t-p.t<=80){f=p;break}const dt=l.t-f.t;return dt>0?(l[k]-f[k])/dt*1000:0}
+// 勢いから止まる位置を予測（Appleのサンプルと同じ式）
+const project=(v,d=.998)=>v/1000*d/(1-d);
+// 端を越えると、越えるほど動きにくくなる（ゴムの抵抗）
+const rubber=(o,dim,c=.55)=>o*dim*c/(dim+c*Math.abs(o));
+const rbClamp=(x,min,max,dim)=>x>max?max+rubber(x-max,dim):x<min?min-rubber(min-x,dim):x;
+// 現在画面に見えている位置（動いている途中で掴んでも飛ばないように）
+function liveY(el){const m=getComputedStyle(el).transform;if(!m||m==='none')return 0;const v=m.match(/matrix(?:3d)?\(([^)]+)\)/)[1].split(',').map(Number);return v.length===16?v[13]:v[5]}
+// 写真の慣性スクロール：枠内は減速、枠外はバネ（はね返りなし）で戻す
+function pzFling(F,apply,vx,vy){if(RM.matches){PZ.free=false;apply();return}const W=F.clientWidth,H=F.clientHeight,K=(2*Math.PI/.4)**2,C=2*Math.sqrt(K);
+  const ax=[{p:'tx',v:vx,min:W-W*PZ.z},{p:'ty',v:vy,min:H-H*PZ.z}];let last=performance.now();PZ.free=true;
+  const step=now=>{const dt=Math.min(32,now-last);last=now;let busy=false;
+    for(const a of ax){let x=PZ[a.p];const t=x>0?0:x<a.min?a.min:null;
+      if(t==null){a.v*=Math.pow(.998,dt);x+=a.v*dt/1000;if(Math.abs(a.v)>8)busy=true}
+      else{a.v+=(-K*(x-t)-C*a.v)*dt/1000;x+=a.v*dt/1000;if(Math.abs(x-t)>.5||Math.abs(a.v)>8)busy=true;else{x=t;a.v=0}}
+      PZ[a.p]=x}
+    apply();if(busy)PZ.raf=requestAnimationFrame(step);else{PZ.raf=0;PZ.free=false;apply()}};
+  PZ.raf=requestAnimationFrame(step)}
+// iPhoneで「押した瞬間」の反応（:active）を有効にする
+document.addEventListener('touchstart',()=>{},{passive:true});
+// メニューは消えるときも、出てきたのと同じ場所へ縮んで消える
+(()=>{const R=Element.prototype.remove;Element.prototype.remove=function(){if(this.classList&&this.classList.contains('mnu')&&this.isConnected&&!RM.matches&&!this.classList.contains('out')){this.removeAttribute('id');this.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));this.classList.add('out');setTimeout(()=>R.call(this),160);return}return R.call(this)}})();
 let toastT=null;const toast=m=>{const t=$('toast'),w=/できません|ません|失敗|入力してください|選んでください|もう一度/.test(m);t.classList.toggle('warn',w);t.innerHTML=`<span class="ti">${w?'!':'✓'}</span><span>${esc(m)}</span>`;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2000)};
 
 // ---- 保存データ ----
@@ -819,12 +866,14 @@ function pjListBind(){const L=$('pjList');if(!L)return;
 
 // ---- 下から出るパネル：開くときの動き、取っ手を引き下げて閉じる ----
 let sheetKey=null;
-function sheetClose(){const sh=$('ptSheet');const fin=()=>{PV.t=null;PV.nameEd=null;PV.list=false;PV.open=null;renderPJ()};if(!sh){fin();return}sh.style.transform='translateY(100%)';setTimeout(fin,190)}
-function sheetBind(key){const sh=$('ptSheet');if(!sh){sheetKey=null;return}if(key!==sheetKey)sh.classList.add('sheetIn');sheetKey=key;
-  const g=$('sheetGrab');if(!g)return;let y0=null,dy=0;
-  g.addEventListener('pointerdown',e=>{y0=e.clientY;dy=0;sh.style.transition='none';g.setPointerCapture(e.pointerId)});
-  g.addEventListener('pointermove',e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`});
-  const up=()=>{if(y0==null)return;y0=null;sh.style.transition='';if(dy>80)sheetClose();else sh.style.transform=''};
+function sheetClose(){const sh=$('ptSheet');const fin=()=>{PV.t=null;PV.nameEd=null;PV.list=false;PV.open=null;renderPJ()};if(!sh){fin();return}if(RM.matches){fin();return}sh.style.transition='transform .35s cubic-bezier(.32,.72,0,1)';sh.style.transform='translateY(100%)';setTimeout(fin,330)}
+function sheetBind(key){const sh=$('ptSheet');if(!sh){sheetKey=null;return}const IOS='transform .5s cubic-bezier(.32,.72,0,1)';
+  if(key!==sheetKey&&!RM.matches){sh.style.transition='none';sh.style.transform='translateY(100%)';sh.getBoundingClientRect();sh.style.transition=IOS;sh.style.transform=''}
+  sheetKey=key;const g=$('sheetGrab');if(!g)return;let y0=null,base=0,dy=0,hist=[];
+  g.addEventListener('pointerdown',e=>{base=liveY(sh);y0=e.clientY;dy=base;hist=[{y:e.clientY,t:e.timeStamp}];sh.style.transition='none';sh.style.transform=`translateY(${base}px)`;g.setPointerCapture(e.pointerId)});
+  g.addEventListener('pointermove',e=>{if(y0==null)return;let d=base+e.clientY-y0;if(d<0)d=-rubber(-d,sh.offsetHeight);dy=d;sh.style.transform=`translateY(${d}px)`;hist.push({y:e.clientY,t:e.timeStamp});if(hist.length>6)hist.shift()});
+  const up=()=>{if(y0==null)return;y0=null;const v=velo(hist,'y');const end=dy+project(v,.99);sh.style.transition=IOS;
+    if(dy>0&&(end>sh.offsetHeight*.4||v>500))sheetClose();else sh.style.transform=''};
   g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)}
 
 // 「戻る」：色の登録の中の一つ前の画面へ。編集で開いた場合は開く前の画面へ
@@ -1464,19 +1513,21 @@ function pzSetup(placing,P){
   const F=$('pjFig'),I=$('pjIn');PZ.adj=null;
   const apply=()=>{const W=F.clientWidth,H=F.clientHeight;if(PZ.fx!=null&&W){PZ.tx=PZ.fx*W;PZ.ty=PZ.fy*H;PZ.fx=PZ.fy=null}PZ.z=Math.min(8,Math.max(1,PZ.z));
     // 位置の微調整中は、固定したカーソルが写真の中に収まる範囲で動かせる
-    if(PZ.adj){const a=PZ.adj;PZ.tx=Math.min(a.cx,Math.max(a.cx-W*PZ.z,PZ.tx));PZ.ty=Math.min(a.cy,Math.max(a.cy-H*PZ.z,PZ.ty))}else{PZ.tx=Math.min(0,Math.max(W-W*PZ.z,PZ.tx));PZ.ty=Math.min(0,Math.max(H-H*PZ.z,PZ.ty))}
+    if(PZ.adj){const a=PZ.adj;PZ.tx=Math.min(a.cx,Math.max(a.cx-W*PZ.z,PZ.tx));PZ.ty=Math.min(a.cy,Math.max(a.cy-H*PZ.z,PZ.ty))}else if(!PZ.free){PZ.tx=Math.min(0,Math.max(W-W*PZ.z,PZ.tx));PZ.ty=Math.min(0,Math.max(H-H*PZ.z,PZ.ty))}
     I.style.transform=`translate(${PZ.tx}px,${PZ.ty}px) scale(${PZ.z})`;pinSides();if(!PZ.adj)zKeep(P.id,W,H);else{const a=PZ.adj;a.on({x:Math.min(1,Math.max(0,(a.cx-PZ.tx)/PZ.z/W)),y:Math.min(1,Math.max(0,(a.cy-PZ.ty)/PZ.z/H))})}};PZ.apply=apply;
   const zoomAt=(f,cx,cy)=>{const r=F.getBoundingClientRect(),px=cx-r.left,py=cy-r.top,ix=(px-PZ.tx)/PZ.z,iy=(py-PZ.ty)/PZ.z;PZ.z=Math.min(8,Math.max(1,PZ.z*f));PZ.tx=px-ix*PZ.z;PZ.ty=py-iy*PZ.z;apply()};
   const img=I.querySelector('img');if(img.complete)apply();else img.onload=apply;
   const mid=()=>{const r=F.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
   $('pzIn').onclick=e=>{e.stopPropagation();zoomAt(1.5,...mid())};$('pzOut').onclick=e=>{e.stopPropagation();zoomAt(1/1.5,...mid())};$('pzFit').onclick=e=>{e.stopPropagation();PZ.z=1;PZ.tx=PZ.ty=0;apply()};
   const pts=new Map();let g=null;
-  F.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom')||e.target.closest('#pinMenu,#pinAddMenu'))return;if(!e.target.closest('.pin'))pinMenuClose();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});PZ.moved=false;
+  F.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom')||e.target.closest('#pinMenu,#pinAddMenu'))return;if(!e.target.closest('.pin'))pinMenuClose();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});PZ.moved=false;if(PZ.raf){cancelAnimationFrame(PZ.raf);PZ.raf=0;PZ.free=false}PZ.hist=[{x:e.clientX,y:e.clientY,t:e.timeStamp}];
     if(pts.size===2){const[a,b]=[...pts.values()];g={t:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),z:PZ.z}}else g={t:'pan',x:e.clientX,y:e.clientY,tx:PZ.tx,ty:PZ.ty}});
   F.addEventListener('pointermove',e=>{if(PZ.lock)return;if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(g.t==='pinch'&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);PZ.moved=true;zoomAt(g.z*d/g.d/PZ.z,(a.x+b.x)/2,(a.y+b.y)/2)}
-    else if(g.t==='pan'){const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)>8)PZ.moved=true;if(PZ.moved&&(PZ.z>1||PZ.adj)){PZ.tx=g.tx+dx;PZ.ty=g.ty+dy;apply()}}});
-  const up=e=>{pts.delete(e.pointerId);if(!pts.size)g=null;else if(g&&g.t==='pinch')g={t:'none'}};
+    else if(g.t==='pan'){const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)>8)PZ.moved=true;if(PZ.moved&&(PZ.z>1||PZ.adj)){PZ.hist.push({x:e.clientX,y:e.clientY,t:e.timeStamp});if(PZ.hist.length>6)PZ.hist.shift();PZ.tx=g.tx+dx;PZ.ty=g.ty+dy;
+      if(!PZ.adj){const W=F.clientWidth,H=F.clientHeight;PZ.free=true;PZ.tx=rbClamp(PZ.tx,W-W*PZ.z,0,W);PZ.ty=rbClamp(PZ.ty,H-H*PZ.z,0,H)}apply()}}});
+  const up=e=>{const wasPan=g&&g.t==='pan'&&PZ.moved&&PZ.z>1&&!PZ.adj;pts.delete(e.pointerId);if(!pts.size)g=null;else if(g&&g.t==='pinch')g={t:'none'};
+    if(wasPan&&!pts.size)pzFling(F,apply,velo(PZ.hist,'x'),velo(PZ.hist,'y'));else if(!pts.size&&PZ.free){PZ.free=false;apply()}};
   F.addEventListener('pointerup',up);F.addEventListener('pointercancel',up);
   F.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 }
