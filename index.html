@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   調色パレット（模型塗装用PWA）
-  バージョン: v0.91
+  バージョン: v0.92
   改変履歴:
+    v0.92 (2026-12-17) 分量の提案画面（調色・ピンの「色を探す」・ベースに加える色）：候補の色をタップすると1本のスライダーが開き、つまみで比率を微調整（数値・予想色・近さの判定がリアルタイムに変わる）。＋でパレットの色を右端に比率1で追加。保存は調整後の比率
     v0.91 (2026-12-16) 触り心地をApple流に（emilkowalski/skillsのapple-design・gesturesに準拠）：押した瞬間に縮む反応、ピンのシートをiOSの動きで開閉し指に1:1で追従・勢いで閉じる・上方向は抵抗、写真の移動に慣性と端のゴム抵抗、メニュー・確認画面がにじみながら現れ同じ場所へ消える、大きな見出しの字間を詰める、コントラスト強調設定に対応
     v0.90 (2026-12-14) 色の成分表示にCMYKを追加（プロジェクトのピン詳細・調色の目標色。色の登録画面は表示済み）
     v0.89 (2026-12-10) Liquid Glassの見た目を追加し初期表示に（浮いたカプセル型のタブ、ガラスの上部帯・メニュー・写真上のボタン、押すと縮んで光る動き、背景に淡い色のにじみ）。≡メニューで Liquid Glass／Apple風／標準 を選択
@@ -353,10 +354,30 @@ html.glass button:not(.pin):not(nav button),html.glass .btn{transition:transform
 html.glass button:not(.pin):active,html.glass .home .tile:active{transform:scale(.97);filter:brightness(1.1)}
 @media (prefers-contrast:more){html.glass nav,html.glass .pjHead,html.glass .mnu,html.glass .pop,html.glass #ptSheet,html.glass .toast,html.glass .seg{background:var(--card2)!important;-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--ink)!important}}
 @media (prefers-reduced-motion:reduce){button:active,.tile:active{transform:none!important}.mnu,#askOv .card,#repOv .card,#cpOv .card{transform:none!important;filter:none!important}}
+/* ---- 分量の手動調整（v0.92） ---- */
+.rTap [data-pb],.rTap .list{cursor:pointer}
+.rEd{margin-top:10px}
+.rRow{display:flex;gap:10px;align-items:center}
+.rBar{position:relative;flex:1;height:36px;display:flex;border-radius:10px;overflow:visible;touch-action:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.rBar i{display:block;height:100%}
+.rBar i:first-child{border-radius:10px 0 0 10px}.rBar i:last-of-type{border-radius:0 10px 10px 0}.rBar i:only-of-type{border-radius:10px}
+.rCur{position:absolute;top:-6px;bottom:-6px;width:44px;margin-left:-22px;display:flex;justify-content:center;touch-action:none;cursor:ew-resize}
+.rCur span{display:block;width:6px;height:100%;border-radius:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.3);transition:transform .1s ease-out}
+.rCur.on span{transform:scaleX(1.4)}
+.rAdd{flex:none;width:44px;height:44px;min-height:44px;padding:0;font-size:22px;line-height:1;border-radius:50%!important}
+.rHint{margin:6px 0 0}
+.rPk{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:12px;transition:opacity .2s ease-out}
+@starting-style{.rPk{opacity:0}}
+.rPk .card{width:100%;max-width:520px;max-height:75vh;display:flex;flex-direction:column;transition:transform .35s cubic-bezier(.32,.72,0,1)}
+@starting-style{.rPk .card{transform:translateY(40px)}}
+.rPkL{overflow:auto;margin-top:8px;gap:4px}
+.rPkI{display:flex;gap:10px;align-items:center;width:100%;padding:8px;font-size:13px}
+html.apple .rPkI:not(#\_){color:var(--ink)}
+html.glass .rPk .card{background:var(--gl2)!important;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:28px}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.91</small></h1></header>
+<header style="display:flex;align-items:center;justify-content:space-between"><h1>調色パレット <small style="font-size:13px;font-weight:400;color:var(--sub)">v0.92</small></h1></header>
 
 <section id="v-home" class="on">
   <div class="home">
@@ -595,6 +616,56 @@ function pzFling(F,apply,vx,vy){if(RM.matches){PZ.free=false;apply();return}cons
 document.addEventListener('touchstart',()=>{},{passive:true});
 // メニューは消えるときも、出てきたのと同じ場所へ縮んで消える
 (()=>{const R=Element.prototype.remove;Element.prototype.remove=function(){if(this.classList&&this.classList.contains('mnu')&&this.isConnected&&!RM.matches&&!this.classList.contains('out')){this.removeAttribute('id');this.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));this.classList.add('out');setTimeout(()=>R.call(this),160);return}return R.call(this)}})();
+
+// ---- 分量の手動調整（v0.92）：候補の色をタップ → 1本のスライダーで比率を微調整、＋で色を追加 ----
+let SPx=null;
+function spectralLib(){if(self.spectral)return Promise.resolve(self.spectral);if(!SPx)SPx=new Promise((ok,ng)=>{const t=document.createElement('script');t.src='lib-spectral.min.js';t.onload=()=>ok(self.spectral);t.onerror=()=>{SPx=null;ng()};document.head.appendChild(t)});return SPx}
+const fmtP=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
+// 候補カードに「タップで開く調整欄」を付ける。r.items / r.hex / r.d を書き換えるので、保存ボタンは調整後の比率で保存される
+function rEdBind(el,R,o){if(!el)return;[...el.querySelectorAll('.cand')].forEach((card,i)=>{const r=R[i];if(!r)return;
+  card.classList.add('rTap');
+  card.addEventListener('click',e=>{if(e.target.closest('input,button,select,a,.rEd,label'))return;const ed=card.querySelector('.rEd');if(ed){ed.remove();r._open=false}else rEdOpen(card,r,o)});
+  if(r._open)rEdOpen(card,r,o,true)})}
+function rEdOpen(card,r,o,quiet){if(r._T==null)r._T=r.items.reduce((a,x)=>a+x.parts,0);r._open=true;
+  const MIN=.01,ed=document.createElement('div');ed.className='rEd';
+  ed.innerHTML=`<div class="rRow"><div class="rBar"></div><button class="rAdd" aria-label="色を追加" title="色を追加">＋</button></div><p class="st rHint">${r.items.length>1?'つまみを左右に動かすと比率を調整できます':'＋で色を加えると比率を調整できます'}</p>`;
+  const list=card.querySelector('.list');(list||card.lastElementChild).after(ed);
+  const bar=ed.querySelector('.rBar');let cum=[];
+  const sync=()=>{const tot=r.items.reduce((a,x)=>a+x.parts,0);let c=0;cum=r.items.map(x=>c+=x.parts/tot);};
+  const draw=()=>{let prev=0;bar.innerHTML=r.items.map((x,k)=>{const w=(cum[k]-prev)*100;prev=cum[k];return `<i style="width:${w}%;background:${esc(o.hexOf(x.id)||'#888')}"></i>`}).join('')+cum.slice(0,-1).map((v,k)=>`<b class="rCur" data-k="${k}" style="left:${v*100}%"><span></span></b>`).join('')};
+  let raf=0;
+  const live=()=>{const tot=r._T;let prev=0;r.items.forEach((x,k)=>{x.parts=Math.round((cum[k]-prev)*tot*10)/10;prev=cum[k]});
+    const sum=r.items.reduce((a,x)=>a+x.parts,0);
+    r.items.forEach((x,k)=>{const b=card.querySelector(`[data-pi="${k}"]`);if(b)b.innerHTML=`${fmtP(x.parts)}<small style="font-weight:400;color:var(--sub)">（${Math.round(x.parts/sum*100)}%）</small>`});
+    let p=0;bar.querySelectorAll('i').forEach((s,k)=>{s.style.width=(cum[k]-p)*100+'%';p=cum[k]});bar.querySelectorAll('.rCur').forEach(c=>c.style.left=cum[+c.dataset.k]*100+'%');
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;spectralLib().then(S=>{const hs=r.items.map(x=>o.hexOf(x.id));if(hs.some(h=>!h))return;
+      const m=r.items.length>1?S.mix(...r.items.map((x,k)=>[new S.Color(hs[k]),Math.max(x.parts,.001)])):new S.Color(hs[0]);r.hex=m.toString();
+      const a=m.OKLab,t=new S.Color(o.th).OKLab;r.d=Math.hypot(a[0]-t[0],a[1]-t[1],a[2]-t[2])*100;const [lv,lc]=mxLevel(r.d);
+      const pb=card.querySelector('[data-pb]');if(pb)pb.style.background=r.hex;const ph=card.querySelector('[data-ph]');if(ph)ph.textContent=r.hex.toUpperCase();
+      const L=card.querySelector('[data-lv]');if(L){L.textContent=lv;L.style.color=lc}}).catch(()=>{})})};
+  sync();draw();
+  // つまみのドラッグ：指に1:1で追従。隣のつまみを越えない（各色は最低1%）
+  bar.addEventListener('pointerdown',e=>{const c=e.target.closest('.rCur');if(!c)return;e.preventDefault();const k=+c.dataset.k,R0=bar.getBoundingClientRect();c.setPointerCapture(e.pointerId);c.classList.add('on');
+    const lo=(k?cum[k-1]:0)+MIN,hi=cum[k+1]-MIN,g=e.clientX-(R0.left+cum[k]*R0.width);
+    const mv=ev=>{cum[k]=Math.min(hi,Math.max(lo,Math.round((ev.clientX-g-R0.left)/R0.width*100)/100));live()};
+    const end=()=>{c.classList.remove('on');c.removeEventListener('pointermove',mv);c.removeEventListener('pointerup',end);c.removeEventListener('pointercancel',end)};
+    c.addEventListener('pointermove',mv);c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end)});
+  // ＋：パレットから色を選ぶと、スライダーの右端に「1」の比率で加わる
+  ed.querySelector('.rAdd').onclick=async e=>{e.stopPropagation();const d=await rPick(r.items.map(x=>x.id));if(!d)return;
+    if(o.addCand)o.addCand(d);r.items.push({id:d.id,parts:1});r._T+=1;
+    const box=card.parentElement,keep={};box.querySelectorAll('input[data-mxn],input[data-bmn]').forEach(x=>keep[x.getAttribute('data-mxn')??'b'+x.getAttribute('data-bmn')]=x.value);
+    o.redo();box.querySelectorAll('input[data-mxn],input[data-bmn]').forEach(x=>{const k=x.getAttribute('data-mxn')??'b'+x.getAttribute('data-bmn');if(k in keep)x.value=keep[k]});
+    toast(`「${[d.code,d.name].filter(Boolean).join(' ')}」を比率1で加えました`)};
+  if(r.items.length>1&&r.hex)live()}
+// 追加する色を選ぶ（パレットの色・検索つき）
+function rPick(skip){return new Promise(ok=>{const S=new Set(skip),L=db.filter(d=>d.hex&&!S.has(d.id)),ov=document.createElement('div');ov.className='rPk';
+  ov.innerHTML=`<div class="card"><div class="row" style="align-items:center"><b style="flex:1">加える色を選ぶ</b><button data-x aria-label="閉じる">閉じる</button></div><input type="search" placeholder="色名・品番・メーカーで検索" style="width:100%;margin-top:8px"><div class="list rPkL"></div></div>`;
+  document.body.appendChild(ov);const inp=ov.querySelector('input'),out=ov.querySelector('.rPkL');
+  const done=v=>{ov.remove();ok(v)};
+  const draw=()=>{const q=inp.value.trim().toLowerCase(),H=L.filter(d=>!q||[d.code,d.name,d.maker].join(' ').toLowerCase().includes(q)).slice(0,80);
+    out.innerHTML=H.length?H.map(d=>`<button class="rPkI" data-id="${esc(d.id)}">${sw(d.hex,26)}<span style="flex:1;text-align:left;line-height:1.35">${ctHTML(d)}${d.mixed?'<span style="font-size:11px;color:var(--sub)">　調色済み</span>':''}</span></button>`).join(''):'<p class="st">該当する色がありません</p>';
+    out.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>done(L.find(d=>d.id===b.dataset.id)))};
+  draw();inp.oninput=draw;ov.querySelector('[data-x]').onclick=()=>done(null);ov.onclick=e=>{if(e.target===ov)done(null)}})}
 let toastT=null;const toast=m=>{const t=$('toast'),w=/できません|ません|失敗|入力してください|選んでください|もう一度/.test(m);t.classList.toggle('warn',w);t.innerHTML=`<span class="ti">${w?'!':'✓'}</span><span>${esc(m)}</span>`;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2000)};
 
 // ---- 保存データ ----
@@ -1535,7 +1606,7 @@ function pzSetup(placing,P){
 // ---- 調色（段階3）：目標の色に近づく塗料の組み合わせを探す ----
 const MX={t:null,img:null,w:null,res:null};
 const LIQ=/クリア|clear|メタリック|metallic|メタル|metal|パール|pearl|ゴールド|シルバー|gold|silver|偏光/i;
-function recipeHTML(rc){const tot=rc.reduce((a,x)=>a+x.parts,0);return `<div class="list" style="gap:4px;margin-top:4px">${rc.map(x=>{const d=pal(x.pid)||x.cat;return `<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d)+(x.cat&&!pal(x.pid)?'<span style="font-size:11px;color:#c62828">　未所持</span>':''):'（パレットから削除された色）'}</div><b style="white-space:nowrap">${x.parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(x.parts/tot*100)}%）</small></b></div>`}).join('')}</div>`}
+function recipeHTML(rc){const tot=rc.reduce((a,x)=>a+x.parts,0);return `<div class="list" style="gap:4px;margin-top:4px">${rc.map((x,k)=>{const d=pal(x.pid)||x.cat;return `<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(d&&d.hex,22)}<div style="flex:1;line-height:1.35">${d?ctHTML(d)+(x.cat&&!pal(x.pid)?'<span style="font-size:11px;color:#c62828">　未所持</span>':''):'（パレットから削除された色）'}</div><b data-pi="${k}" style="white-space:nowrap">${fmtP(x.parts)}<small style="font-weight:400;color:var(--sub)">（${Math.round(x.parts/tot*100)}%）</small></b></div>`}).join('')}</div>`}
 const mxLevel=d=>d<2?['ほぼ同じ','#2e7d32']:d<5?['近い','#558b2f']:d<10?['やや違う','#ef6c00']:['違う','#c62828'];
 const mxOk=d=>d.hex&&!d.mixed&&d.finish!=='メタリック'&&!LIQ.test(d.name||'');
 // パレットにあるメーカー（調色に使える色があるもの）を登録の多い順に
@@ -1583,18 +1654,19 @@ $('mxGo').onclick=()=>{const L=mxUsable();if(!MX.t||!L.length)return;const maxN=
   MX.w.onerror=()=>{$('mxRes').innerHTML='<div class="card"><p class="st">計算できませんでした</p></div>';$('mxGo').disabled=false};
   MX.w.postMessage({target:hex(MX.t),maxN,paints:L.map(d=>({id:d.id,hex:d.hex,g:'all'}))})};
 // 候補の色見本：左に目指す色、右に予想の色を接して大きく表示
-const cmpBand=(a,b,la,lb)=>`<div style="display:flex;margin-top:8px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)"><div style="flex:1;height:64px;background:${esc(a)};display:flex;align-items:flex-end;padding:4px 6px"><small class="bandLb">${la}</small></div><div style="flex:1;height:64px;background:${esc(b)};display:flex;align-items:flex-end;justify-content:flex-end;padding:4px 6px"><small class="bandLb">${lb}</small></div></div>`;
+const cmpBand=(a,b,la,lb)=>`<div style="display:flex;margin-top:8px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)"><div style="flex:1;height:64px;background:${esc(a)};display:flex;align-items:flex-end;padding:4px 6px"><small class="bandLb">${la}</small></div><div data-pb style="flex:1;height:64px;background:${esc(b)};display:flex;align-items:flex-end;justify-content:flex-end;padding:4px 6px"><small class="bandLb">${lb}</small></div></div>`;
 // 候補は最初に3件だけ表示し、「さらに3件表示」で追加表示（入力中の名前や保存済みの状態は残る）
-function moreInit(el){const cs=[...el.querySelectorAll('.cand')];if(cs.length<=3)return;let n=3;cs.forEach((c,i)=>c.hidden=i>=n);
+function moreInit(el){const cs=[...el.querySelectorAll('.cand')];if(cs.length<=3)return;let n=3;const e=cs.findIndex(c=>c.querySelector('.rEd'));if(e>=n)n=Math.ceil((e+1)/3)*3;cs.forEach((c,i)=>c.hidden=i>=n);
   const b=document.createElement('button');b.style.cssText='width:100%;margin-top:10px';const upd=()=>{const r=cs.length-n;if(r<=0){b.remove();return}b.textContent=`さらに${Math.min(3,r)}件表示（残り${r}件）`};
   b.onclick=()=>{n+=3;cs.forEach((c,i)=>c.hidden=i>=n);upd()};upd();cs[cs.length-1].after(b)}
 function mxShow(){const R=MX.res||[],th=hex(MX.t);
   $('mxRes').innerHTML=R.length?R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),rc=r.items.map(x=>({pid:x.id,parts:x.parts}));return `<div class="card cand">
-    <div class="row" style="justify-content:space-between;align-items:center"><b>候補${i+1}</b><span style="color:${lc};font-weight:700">${lv}</span></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><b>候補${i+1}</b><span style="color:${lc};font-weight:700" data-lv>${lv}</span></div>
     ${cmpBand(th,r.hex,'目標','混色の予想')}
-    <p class="st" style="margin:6px 0 0">${r.items.length===1?'混ぜずにそのまま使う':`${r.items.length}色を混ぜる（比率は量の割合）`}・予想色 ${esc(r.hex.toUpperCase())}</p>
+    <p class="st" style="margin:6px 0 0">${r.items.length===1?'混ぜずにそのまま使う':`${r.items.length}色を混ぜる（比率は量の割合）`}・予想色 <span data-ph>${esc(r.hex.toUpperCase())}</span></p>
     ${recipeHTML(rc)}
     <div class="row" style="margin-top:10px"><input data-mxn="${i}" placeholder="名前（例：ボディ用グレー）" style="flex:1"><button data-mxs="${i}">保存</button></div></div>`}).join(''):'<div class="card"><p class="st">候補が見つかりませんでした</p></div>';
+  rEdBind($('mxRes'),R,{th,hexOf:id=>(pal(id)||{}).hex,redo:mxShow});
   moreInit($('mxRes'));
   $('mxRes').querySelectorAll('[data-mxs]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mxs,r=R[i],nm=$('mxRes').querySelector(`[data-mxn="${i}"]`).value.trim()||`調色 ${th.toUpperCase()}`,rgb=fromHex(r.hex),f=pal(r.items[0].id)||{};
     db.push({id:uid(),maker:'',code:'',name:nm,type:f.type||'',finish:'',memo:'',rgb,hex:hex(rgb),cmyk:cmyk(rgb),mixed:true,targetHex:th,recipe:r.items.map(x=>({pid:x.id,parts:x.parts})),created:new Date().toISOString(),updated:new Date().toISOString()});
@@ -1655,10 +1727,11 @@ function fdAddToPart(pid){FD.T.items.push({id:uid(),pid,label:''});pSave();FD.ke
 function fdShow(){const el=$('fdRes');if(!el)return;const R=FD.res||[],th=hex(FD.rgb),cf=id=>FD.cands.find(c=>c.id===id);
   if(!R.length){el.innerHTML='<p class="st">候補が見つかりませんでした</p>';return}
   el.innerHTML=R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),cs=r.items.map(x=>cf(x.id)),tot=r.items.reduce((a,x)=>a+x.parts,0);
-    const ttl=r.items.length===1?'':`<p class="st" style="margin:4px 0 0">${r.items.length}色を混ぜる（比率は量の割合）・予想色 ${esc(r.hex.toUpperCase())}</p>`;
-    return `<div class="card cand" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:13px">候補${i+1}</b><span style="color:${lc};font-weight:700;font-size:13px">${lv}</span></div>${cmpBand(th,r.hex,'ピンの色',r.items.length===1?'この塗料':'混色の予想')}${ttl}
-      <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${fdTag(c)}</div>${r.items.length>1?`<b style="white-space:nowrap">${r.items[k].parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`:''}</div>`).join('')}</div>
+    const ttl=r.items.length===1?'':`<p class="st" style="margin:4px 0 0">${r.items.length}色を混ぜる（比率は量の割合）・予想色 <span data-ph>${esc(r.hex.toUpperCase())}</span></p>`;
+    return `<div class="card cand" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:13px">候補${i+1}</b><span style="color:${lc};font-weight:700;font-size:13px" data-lv>${lv}</span></div>${cmpBand(th,r.hex,'ピンの色',r.items.length===1?'この塗料':'混色の予想')}${ttl}
+      <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px">${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${fdTag(c)}</div>${r.items.length>1?`<b data-pi="${k}" style="white-space:nowrap">${fmtP(r.items[k].parts)}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`:''}</div>`).join('')}</div>
       <button data-fda="${i}" style="width:100%;margin-top:8px">${r.items.length===1?(cs[0].own?'このピンに追加':'パレットに登録して追加'):'調色済みカラーとして保存して追加'}</button></div>`}).join('');
+  rEdBind(el,R,{th,hexOf:id=>(cf(id)||{}).hex,redo:fdShow,addCand:d=>{if(!cf(d.id))FD.cands.push({id:d.id,hex:d.hex,maker:d.maker||'',code:d.code,name:d.name,est:d.est,own:true})}});
   moreInit(el);
   el.querySelectorAll('[data-fda]').forEach(b=>b.onclick=()=>{const r=R[+b.dataset.fda],cs=r.items.map(x=>cf(x.id));
     if(r.items.length===1){const c=cs[0];const pid=c.own?c.id:catToPal(c);if(!c.own&&!persist())return;fdAddToPart(pid);toast(c.own?'ピンに追加しました':'パレットに登録してピンに追加しました');return}
@@ -1708,9 +1781,10 @@ function bmShow(){const el=$('bmRes');if(!el)return;const th=hex(BM.tgt),cf=id=>
   if(!R.length){el.innerHTML='<p class="st">候補が見つかりませんでした</p>';return}
   const dflt=`${BM.T.name||'ピン'}用 調色`;
   el.innerHTML=R.map((r,i)=>{const [lv,lc]=mxLevel(r.d),cs=r.items.map(x=>cf(x.id)),tot=r.items.reduce((a,x)=>a+x.parts,0),only=r.items.length===1;
-    return `<div class="card cand" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:13px">${only?'参考：ベースのみ':'候補'+(i+1)}</b><span style="color:${lc};font-weight:700;font-size:13px">${lv}</span></div>${cmpBand(th,r.hex,'目指す色',only?'ベースの色':'混色の予想')}
-      <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px">${BM.nob?'':`<small style="width:34px;flex:none;white-space:nowrap;color:var(--sub);font-size:11px">${k===0?'ベース':'＋追加'}</small>`}${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${k||BM.nob?fdTag(c):''}</div>${only?'':`<b style="white-space:nowrap">${r.items[k].parts}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`}</div>`).join('')}</div>
+    return `<div class="card cand" style="margin:8px 0 0;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:13px">${only?'参考：ベースのみ':'候補'+(i+1)}</b><span style="color:${lc};font-weight:700;font-size:13px" data-lv>${lv}</span></div>${cmpBand(th,r.hex,'目指す色',only?'ベースの色':'混色の予想')}
+      <div class="list" style="gap:4px;margin-top:6px">${cs.map((c,k)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px">${BM.nob?'':`<small style="width:34px;flex:none;white-space:nowrap;color:var(--sub);font-size:11px">${k===0?'ベース':'＋追加'}</small>`}${sw(c.hex,22)}<div style="flex:1;line-height:1.35">${ctHTML(c)}${k||BM.nob?fdTag(c):''}</div>${only?'':`<b data-pi="${k}" style="white-space:nowrap">${fmtP(r.items[k].parts)}<small style="font-weight:400;color:var(--sub)">（${Math.round(r.items[k].parts/tot*100)}%）</small></b>`}</div>`).join('')}</div>
       ${only?'':`<div class="row" style="margin-top:8px"><input data-bmn="${i}" value="${esc(dflt)}" style="flex:1" aria-label="色の名前"><button class="pri" data-bms="${i}">保存して追加</button></div>`}</div>`}).join('')+'<p class="st" style="margin-top:6px">数字は量の割合です'+(BM.nob?'':'（例：ベース 4 ＋ 加える色 1）')+'。予想色は近似なので、少量で試してから調整してください。</p>';
+  rEdBind(el,R,{th,hexOf:id=>(cf(id)||{}).hex,redo:bmShow,addCand:d=>{if(!cf(d.id))BM.cands.push({id:d.id,hex:d.hex,maker:d.maker||'',code:d.code,name:d.name,est:d.est,own:true})}});
   moreInit(el);
   el.querySelectorAll('[data-bms]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.bms,r=R[i],cs=r.items.map(x=>cf(x.id)),nm=el.querySelector(`[data-bmn="${i}"]`).value.trim()||dflt,bd=pal(cs[0].id);
     const how=BM.nob?'add':await askRep(`置き換えると、ピンの色「${esc(bd?[bd.code,bd.name].filter(Boolean).join(' '):'ベース')}」が調色した色「${esc(nm)}」に変わります。用途・メモと並び順はそのまま残ります。`);if(how==='c')return;
